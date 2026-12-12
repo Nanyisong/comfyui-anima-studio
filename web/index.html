@@ -1,0 +1,591 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Anima Studio</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 16 16%27%3E%3Crect width=%2716%27 height=%2716%27 rx=%273%27 fill=%27%23262626%27/%3E%3Cpath d=%27M3 12.5 8 3l5 9.5h-2L8 6.6 5 12.5z%27 fill=%27%23f2c95c%27/%3E%3C/svg%3E">
+    <link rel="stylesheet" href="/anima-studio/static/style.css">
+</head>
+<body>
+    <nav id="tabs">
+        <header>
+            <h1>Anima Studio</h1>
+            <button type="button" class="settings-link" id="settingsOpen" data-i18n-title="nav.settings" data-i18n-label="nav.settings">⚙</button>
+            <button type="button" id="barToggle" aria-controls="tabs">«</button>
+        </header>
+        <section>
+            <button type="button" class="section-name" data-i18n="nav.generation"></button>
+            <div>
+                <button type="button" data-tab="generate" data-i18n="nav.generation"></button>
+                <button type="button" data-tab="detail" data-i18n="nav.detail"></button>
+                <button type="button" data-tab="inpaint" data-i18n="nav.inpaint"></button>
+                <button type="button" data-tab="upscale" data-i18n="nav.upscale"></button>
+            </div>
+        </section>
+        <section>
+            <button type="button" class="section-name" data-i18n="nav.prompting"></button>
+            <div>
+                <button type="button" data-tab="caption" data-i18n="nav.caption"></button>
+                <button type="button" data-tab="file" data-i18n="nav.file"></button>
+                <button type="button" data-tab="lists" data-i18n="nav.lists"></button>
+            </div>
+        </section>
+        <section>
+            <button type="button" class="section-name">LoRA</button>
+            <div>
+                <button type="button" data-tab="library" data-i18n="nav.library"></button>
+                <button type="button" data-tab="lora" data-i18n="nav.compare"></button>
+            </div>
+        </section>
+    </nav>
+    <form id="form" novalidate>
+        <div id="missing" class="notice" role="status" hidden>
+            <span id="missingText"></span>
+            <button type="button" id="missingGet"></button>
+            <button type="button" id="missingSee" data-i18n="components.see"></button>
+        </div>
+        <div class="settings">
+        <div class="tab" id="tabGenerate">
+        <div class="row" id="presetRow">
+            <label><span data-i18n="preset.label"></span><select id="presetSelect"></select></label>
+            <button type="button" id="presetSave" data-i18n="common.save"></button>
+            <button type="button" id="presetRemove" disabled data-i18n="common.delete"></button>
+        </div>
+        <div class="row" id="presetNaming" hidden>
+            <label><span data-i18n="preset.name"></span><input type="text" id="presetName" autocomplete="off" maxlength="60"></label>
+            <button type="button" id="presetConfirm" data-i18n="common.save"></button>
+            <button type="button" id="presetCancel" data-i18n-title="common.cancel">✕</button>
+        </div>
+        <label><span data-i18n="gen.prompt"></span><textarea name="prompt" rows="7"></textarea></label>
+        <label><span data-i18n="gen.negative"></span><textarea name="negative" rows="3"></textarea></label>
+        <div class="row">
+            <label><span data-i18n="gen.ratio"></span><select name="ratio"></select></label>
+            <label id="megapixelsField"><span data-i18n="gen.megapixels"></span><input type="number" name="megapixels" min="0.1" max="4" step="0.1"></label>
+        </div>
+        <div class="row" id="customSize" hidden>
+            <label><span data-i18n="gen.width"></span><input type="number" name="width" min="64" max="4096" step="8"></label>
+            <label><span data-i18n="gen.height"></span><input type="number" name="height" min="64" max="4096" step="8"></label>
+        </div>
+        <p id="size"></p>
+        <div class="row">
+            <label>Seed<input type="number" name="seed" min="0"></label>
+            <label class="check"><input type="checkbox" name="randomSeed"> <span data-i18n="gen.randomSeed"></span></label>
+        </div>
+        <details id="generation">
+            <summary><span data-i18n="gen.modelAndSampler"></span> <span class="note" id="generationNote"></span></summary>
+            <label><span data-i18n="common.model"></span><select name="model"></select></label>
+            <div class="row">
+                <label><span data-i18n="common.steps"></span><input type="number" name="steps" min="1" max="100"></label>
+                <label>CFG<input type="number" name="cfg" min="1" max="20" step="0.1"></label>
+            </div>
+            <div class="row">
+                <label><span data-i18n="gen.sampler"></span><select name="sampler"></select></label>
+                <label><span data-i18n="gen.scheduler"></span><select name="scheduler"></select></label>
+            </div>
+        </details>
+        <details id="loras">
+            <summary><input type="checkbox" name="lorasOn" data-i18n-label="gen.lorasOn"> LoRA <span class="note" id="loraCount"></span></summary>
+            <p id="loraStatus" data-i18n="gen.loraChecking"></p>
+            <div id="loraCheck" hidden>
+                <button type="button" id="loraCheckStart" data-i18n-title="gen.loraCheckHint" data-i18n="gen.loraCheck"></button>
+            </div>
+        </details>
+        <details id="turboBlock">
+            <summary><input type="checkbox" name="turbo" data-i18n-label="gen.turboOn"> Turbo</summary>
+            <label><span data-i18n="gen.turboStrength"></span><input type="number" name="turboStrength" step="0.05"></label>
+        </details>
+        <details id="controlBlock">
+            <summary><input type="checkbox" name="controlOn" data-i18n-label="control.on"> ControlNet <span class="note" id="controlNote"></span></summary>
+            <p id="controlStatus" hidden></p>
+            <label class="drop" id="controlDrop"><span data-i18n="control.drop"></span><b data-i18n="image.choose"></b>
+                <input type="file" id="controlFile" accept="image/*">
+            </label>
+            <img class="picture" id="controlPreview" alt="" hidden>
+            <div class="row">
+                <button type="button" id="controlTake" data-i18n="image.takeResult"></button>
+                <button type="button" id="controlRemove" hidden data-i18n="common.remove"></button>
+            </div>
+            <label class="check"><input type="checkbox" name="controlMatch"> <span data-i18n="control.match"></span></label>
+            <label><span data-i18n="control.prepare"></span><select name="controlPrepare">
+                <option value="none" data-i18n="control.prepareNone"></option>
+                <option value="gray" data-i18n="control.prepareGray"></option>
+                <option value="lines" data-i18n="control.prepareLines"></option>
+                <option value="sketch" data-i18n="control.prepareSketch"></option>
+                <option value="depth" data-i18n="control.prepareDepth"></option>
+            </select></label>
+            <div class="row" id="controlEdges">
+                <label><span data-i18n="control.low"></span><input type="number" name="controlLow" min="0.01" max="1" step="0.01"></label>
+                <label><span data-i18n="control.high"></span><input type="number" name="controlHigh" min="0.01" max="1" step="0.01"></label>
+            </div>
+            <div class="row" id="controlDepthMap" hidden>
+                <label><span data-i18n="control.depthSize"></span><select name="controlDepthSize">
+                    <option value="504" data-i18n="control.depthSoft"></option>
+                    <option value="756">756</option>
+                    <option value="1008">1008</option>
+                    <option value="1512" data-i18n="control.depthFine"></option>
+                </select></label>
+                <label><span data-i18n="control.depthNorm"></span><select name="controlDepthNorm">
+                    <option value="min_max" data-i18n="control.normMinMax"></option>
+                    <option value="v2_style" data-i18n="control.normV2"></option>
+                </select></label>
+            </div>
+            <div class="row" id="controlDepth" hidden>
+                <label><span><span data-i18n="control.cut"></span> <output id="controlCutValue"></output></span>
+                    <input type="range" name="controlCut" min="0" max="0.9" step="0.05"></label>
+                <label><span><span data-i18n="control.blur"></span> <output id="controlBlurValue"></output></span>
+                    <input type="range" name="controlBlur" min="0" max="30" step="1"></label>
+            </div>
+            <figure id="controlResult" hidden>
+                <figcaption id="controlCaption" data-i18n="control.caption"></figcaption>
+                <canvas id="controlPrepared"></canvas>
+            </figure>
+            <label><span data-i18n="control.weights"></span><select name="controlModel"></select></label>
+            <p class="hint" id="controlVaceNote" data-i18n="control.vaceNote" hidden></p>
+            <div class="row">
+                <label><span data-i18n="common.strength"></span><input type="number" name="controlStrength" min="0" max="2" step="0.05"></label>
+                <label><span data-i18n="control.start"></span><input type="number" name="controlStart" min="0" max="1" step="0.05"></label>
+                <label><span data-i18n="control.end"></span><input type="number" name="controlEnd" min="0" max="1" step="0.05"></label>
+            </div>
+        </details>
+        <details id="autoDetailBlock">
+            <summary><input type="checkbox" name="autoDetail" data-i18n-label="auto.detailOn"> <span data-i18n="auto.detail"></span> <span class="note" id="detailNote"></span></summary>
+            <details class="help"><summary data-i18n="common.how"></summary>
+                <p class="hint" data-i18n="auto.detailHint"></p>
+            </details>
+            <button type="button" id="autoDetailSettings" data-i18n="common.adjust"></button>
+        </details>
+        <details id="autoUpscaleBlock">
+            <summary><input type="checkbox" name="autoUpscale" data-i18n-label="auto.upscaleOn"> <span data-i18n="auto.upscale"></span> <span class="note" id="autoUpscaleSize"></span></summary>
+            <details class="help"><summary data-i18n="common.how"></summary>
+                <p class="hint" data-i18n="auto.upscaleHint"></p>
+            </details>
+            <button type="button" id="autoUpscaleSettings" data-i18n="common.adjust"></button>
+        </details>
+        <details id="gridBlock">
+            <summary><input type="checkbox" name="gridOn" data-i18n-label="grid.on"> <span data-i18n="grid.label"></span></summary>
+            <div class="row">
+                <label><span data-i18n="grid.param"></span><select name="gridParam"></select></label>
+                <label><span data-i18n="grid.values"></span><input type="text" name="gridValues" placeholder="0.6 0.8 1"></label>
+            </div>
+            <details class="help"><summary data-i18n="common.how"></summary>
+                <p class="hint" data-i18n="grid.hint"></p>
+            </details>
+        </details>
+        </div>
+        <div class="tab" id="tabUpscale" hidden>
+            <label class="drop" id="upscaleDrop"><span data-i18n="image.drop"></span><b data-i18n="image.choose"></b>
+                <input type="file" id="upscaleFile" accept="image/*">
+            </label>
+            <img class="picture" id="upscalePreview" alt="" hidden>
+            <div class="row">
+                <button type="button" id="upscaleTake" data-i18n="image.takeResult"></button>
+                <button type="button" id="upscaleRemove" hidden data-i18n="common.remove"></button>
+            </div>
+            <p id="upscaleSize"></p>
+            <div class="row">
+                <label><span><span data-i18n="upscale.factor"></span><output id="upscaleFactorValue"></output></span>
+                    <input type="range" name="upscaleFactor" min="1" max="3" step="0.1"></label>
+                <label><span data-i18n="upscale.model"></span><select name="upscaleModel"></select></label>
+            </div>
+            <label class="check"><input type="checkbox" name="upscaleRedraw"> <span data-i18n="upscale.redraw"></span></label>
+            <div class="row">
+                <label><span data-i18n="rework.denoise"></span><input type="number" name="upscaleDenoise" min="0.05" max="1" step="0.05"></label>
+            </div>
+            <label><span data-i18n="upscale.prompt"></span><textarea name="upscalePrompt" rows="4" data-i18n-placeholder="rework.promptHint"></textarea></label>
+            <details id="upscaleOverrides">
+                <summary><input type="checkbox" name="upscaleStepsOn" data-i18n-label="rework.ownRunOn"> <span data-i18n="rework.ownRun"></span></summary>
+                <label><span data-i18n="common.steps"></span><input type="number" name="upscaleSteps" min="1" max="100"></label>
+            </details>
+            <details class="help"><summary data-i18n="common.how"></summary>
+                <p class="hint" data-i18n="upscale.hint"></p>
+            </details>
+        </div>
+        <div class="tab" id="tabDetail" hidden>
+            <p id="detailStatus" hidden></p>
+            <label class="drop" id="detailDrop"><span data-i18n="image.drop"></span><b data-i18n="image.choose"></b>
+                <input type="file" id="detailFile" accept="image/*">
+            </label>
+            <img class="picture" id="detailPreview" alt="" hidden>
+            <div class="row">
+                <button type="button" id="detailTake" data-i18n="image.takeResult"></button>
+                <button type="button" id="detailRemove" hidden data-i18n="common.remove"></button>
+            </div>
+            <div class="row">
+                <label class="check"><input type="checkbox" name="detailFace"> <span data-i18n="detail.face"></span></label>
+                <label class="check"><input type="checkbox" name="detailHand"> <span data-i18n="detail.hand"></span></label>
+            </div>
+            <label><span data-i18n="detail.own"></span><input type="text" name="detailOwn" data-i18n-placeholder="detail.ownHint"></label>
+            <div class="row">
+                <label><span data-i18n="rework.denoise"></span><input type="number" name="detailDenoise" min="0.05" max="1" step="0.05"></label>
+                <label><span data-i18n="detail.threshold"></span><input type="number" name="detailThreshold" min="0.05" max="0.95" step="0.05"></label>
+            </div>
+            <label><span data-i18n="detail.style"></span><textarea name="detailStyle" rows="2" data-i18n-placeholder="detail.styleHint"></textarea></label>
+            <button type="button" id="detailFind" data-i18n="detail.find"></button>
+            <p class="hint" id="detailStale" hidden data-i18n="detail.stale"></p>
+            <div id="spotsList"></div>
+            <label><span data-i18n="detail.prompt"></span><textarea name="detailPrompt" rows="4" data-i18n-placeholder="rework.promptHint"></textarea></label>
+            <details id="detailOverrides">
+                <summary><input type="checkbox" name="detailStepsOn" data-i18n-label="rework.ownRunOn"> <span data-i18n="rework.ownRun"></span></summary>
+                <label><span data-i18n="common.steps"></span><input type="number" name="detailSteps" min="1" max="100"></label>
+            </details>
+            <details class="help"><summary data-i18n="common.how"></summary>
+                <p class="hint" data-i18n="detail.hint"></p>
+            </details>
+        </div>
+        <div class="tab" id="tabInpaint" hidden>
+            <p id="inpaintStatus" hidden></p>
+            <label class="drop" id="inpaintDrop"><span data-i18n="image.drop"></span><b data-i18n="image.choose"></b>
+                <input type="file" id="inpaintFile" accept="image/*">
+            </label>
+            <img id="inpaintPreview" alt="" hidden>
+            <div class="row">
+                <button type="button" id="inpaintTake" data-i18n="image.takeResult"></button>
+                <button type="button" id="inpaintRemove" hidden data-i18n="common.remove"></button>
+            </div>
+            <label><span data-i18n="inpaint.prompt"></span><textarea name="inpaintPrompt" rows="4" data-i18n-placeholder="rework.promptHint"></textarea></label>
+            <div class="row">
+                <label><span data-i18n="rework.denoise"></span><input type="number" name="inpaintDenoise" min="0.05" max="1" step="0.05"></label>
+                <label><span data-i18n="inpaint.context"></span><input type="number" name="inpaintContext" min="1" max="8" step="0.25"></label>
+            </div>
+            <label class="check"><input type="checkbox" name="inpaintGuide"> <span data-i18n="inpaint.guide"></span></label>
+            <details class="help"><summary data-i18n="common.how"></summary>
+                <p class="hint" data-i18n="inpaint.hint"></p>
+            </details>
+        </div>
+        <div class="tab" id="tabCaption" hidden>
+            <p id="captionStatus" hidden></p>
+            <label class="drop" id="captionDrop"><span data-i18n="image.drop"></span><b data-i18n="image.choose"></b>
+                <input type="file" id="captionFile" accept="image/*">
+            </label>
+            <img class="picture" id="captionPreview" alt="" hidden>
+            <div class="row">
+                <button type="button" id="captionTake" data-i18n="image.takeResult"></button>
+                <button type="button" id="captionRemove" hidden data-i18n="common.remove"></button>
+            </div>
+            <div class="row">
+                <label><span data-i18n="caption.mode"></span><select name="captionMode">
+                    <option value="tags" data-i18n="caption.tags"></option>
+                    <option value="text" data-i18n="caption.text"></option>
+                </select></label>
+                <label id="captionThresholdField"><span data-i18n="caption.threshold"></span><input type="number" name="captionThreshold" min="0.05" max="0.95" step="0.05"></label>
+            </div>
+            <label><span data-i18n="caption.result"></span><textarea name="captionResult" rows="10"></textarea></label>
+            <div class="row">
+                <button type="button" id="captionReplace" data-i18n="caption.replace"></button>
+                <button type="button" id="captionAppend" data-i18n="caption.append"></button>
+            </div>
+            <details class="help"><summary data-i18n="common.how"></summary>
+                <p class="hint" data-i18n="caption.hint"></p>
+            </details>
+        </div>
+        <div class="tab" id="tabFile" hidden>
+            <label class="drop" id="fileDrop"><span data-i18n="image.drop"></span><b data-i18n="image.choose"></b>
+                <input type="file" id="fileInput" accept="image/*">
+            </label>
+            <img class="picture" id="filePreview" alt="" hidden>
+            <div id="fileInfo"></div>
+            <div class="row" id="fileButtons" hidden>
+                <button type="button" data-take="all" data-i18n="file.takeAll"></button>
+                <button type="button" data-take="prompt" data-i18n="file.takePrompts"></button>
+            </div>
+            <details class="help"><summary data-i18n="common.how"></summary>
+                <p class="hint" data-i18n="file.hint"></p>
+            </details>
+        </div>
+        <div class="tab" id="tabLists" hidden>
+            <div class="row">
+                <label><span data-i18n="lists.list"></span><select id="listSelect"></select></label>
+                <button type="button" id="listAdd" data-i18n="lists.new"></button>
+                <button type="button" id="listRemove" data-i18n="common.delete"></button>
+            </div>
+            <label><span data-i18n="lists.name"></span><input type="text" id="listName" autocomplete="off" maxlength="60"></label>
+            <label><span data-i18n="lists.text"></span><textarea id="listText" rows="14" spellcheck="false"></textarea></label>
+            <p class="hint" id="listCount"></p>
+            <button type="button" id="listInsert" data-i18n="lists.insert"></button>
+            <button type="button" id="listSample" data-i18n="lists.sample"></button>
+            <p id="listResult"></p>
+            <details>
+                <summary data-i18n="lists.check"></summary>
+                <details class="help"><summary data-i18n="common.how"></summary>
+                    <p class="hint" data-i18n="lists.checkHint"></p>
+                </details>
+                <label><span data-i18n="lists.checkPrompt"></span><textarea id="checkPrompt" rows="3"></textarea></label>
+                <div class="row">
+                    <label><span data-i18n="lists.checkSize"></span><input type="number" name="checkSize"></label>
+                    <label><span data-i18n="lists.checkFrom"></span><input type="number" name="checkFrom"></label>
+                </div>
+                <button type="button" id="checkStart" data-i18n="lists.checkStart"></button>
+            </details>
+            <details class="help"><summary data-i18n="common.how"></summary>
+                <p class="hint" data-i18n="lists.hint"></p>
+            </details>
+        </div>
+        <div class="tab" id="tabLibrary" hidden>
+            <input type="search" id="shelfSearch" data-i18n-placeholder="library.searchHint" data-i18n-label="library.search">
+            <div class="row">
+                <label><span data-i18n="common.model"></span><select id="libraryBase"></select></label>
+                <label><span data-i18n="library.folder"></span><select id="libraryFolder" data-all="*"></select></label>
+            </div>
+            <div class="row">
+                <label><span data-i18n="library.tag"></span><select id="libraryTag"></select></label>
+                <label><span data-i18n="library.sort"></span><select id="librarySort">
+                    <option value="title" data-i18n="library.sortTitle"></option>
+                    <option value="new" data-i18n="library.sortNew"></option>
+                    <option value="size" data-i18n="library.sortSize"></option>
+                </select></label>
+            </div>
+            <label class="check"><input type="checkbox" id="libraryFavorite"> <span data-i18n="library.favorite"></span></label>
+            <p class="hint" id="shelfCount"></p>
+            <details id="downloadBlock">
+                <summary data-i18n="download.title"></summary>
+                <textarea id="downloadUrl" rows="3" data-i18n-placeholder="download.urlHint" data-i18n-label="download.urls"></textarea>
+                <button type="button" id="downloadFind" data-i18n="common.find"></button>
+                <p class="hint" id="downloadNote" role="status"></p>
+                <div id="downloadChoice" hidden>
+                    <div id="downloadList"></div>
+                    <label><span data-i18n="download.root"></span><select id="downloadRoot"></select></label>
+                    <label><span data-i18n="download.folder"></span><input type="text" id="downloadFolder" list="downloadFolders" data-i18n-placeholder="library.rootFolder"></label>
+                    <datalist id="downloadFolders"></datalist>
+                    <button type="button" id="downloadStart" data-i18n="download.start"></button>
+                </div>
+                <div id="downloadJobs"></div>
+                <button type="button" id="downloadClear" hidden data-i18n="download.clear"></button>
+            </details>
+            <details id="orderBlock">
+                <summary data-i18n="library.sort"></summary>
+                <button type="button" id="libraryUnknown" data-i18n="order.unknown"></button>
+                <button type="button" id="libraryUpdates" data-i18n="order.updates"></button>
+                <button type="button" id="libraryDuplicates" data-i18n="order.duplicates"></button>
+                <button type="button" id="libraryTrash" data-i18n="order.trash"></button>
+                <p class="hint" id="orderNote" role="status"></p>
+                <div id="orderList"></div>
+            </details>
+        </div>
+
+        <dialog id="tabSettings" class="settings-dialog">
+            <header>
+                <h2 data-i18n="nav.settings"></h2>
+                <button type="button" id="settingsClose" data-i18n-title="common.close" data-i18n-label="common.close">✕</button>
+            </header>
+            <div class="settings-body">
+            <fieldset>
+                <legend data-i18n="settings.interface"></legend>
+                <label><span data-i18n="settings.language"></span><select id="language"></select></label>
+                <label class="check"><input type="checkbox" name="blurPreviews"> <span data-i18n="library.blur"></span></label>
+                <label class="check"><input type="checkbox" name="notify"> <span data-i18n="queue.notify"></span></label>
+                <button type="button" id="widthsReset" data-i18n="settings.resetWidths"></button>
+            </fieldset>
+            <fieldset>
+                <legend data-i18n="key.title"></legend>
+                <p class="hint" data-i18n="key.hint"></p>
+                <p class="hint" id="civitaiKeyState"></p>
+                <div class="row">
+                    <input type="password" id="civitaiKey" autocomplete="off" data-i18n-label="key.label">
+                    <button type="button" id="civitaiKeySave" data-i18n="common.save"></button>
+                </div>
+            </fieldset>
+            <fieldset>
+                <legend data-i18n="settings.models"></legend>
+                <label><span data-i18n="settings.clip"></span><select name="clipModel"></select></label>
+                <label><span data-i18n="settings.vae"></span><select name="vaeModel"></select></label>
+                <label class="check"><input type="checkbox" name="allModels"> <span data-i18n="settings.allModels"></span></label>
+            </fieldset>
+            <fieldset>
+                <legend data-i18n="components.title"></legend>
+                <p class="hint" data-i18n="components.hint"></p>
+                <div id="componentList"></div>
+            </fieldset>
+            <fieldset>
+                <legend data-i18n="settings.pages"></legend>
+                <p class="hint" data-i18n="settings.pagesHint"></p>
+                <div id="featurePages"></div>
+            </fieldset>
+            <fieldset>
+                <legend data-i18n="settings.blocks"></legend>
+                <p class="hint" data-i18n="settings.blocksHint"></p>
+                <div id="featureBlocks"></div>
+            </fieldset>
+            </div>
+        </dialog>
+
+        <div class="tab" id="tabLora" hidden>
+            <label><span data-i18n="lab.prompts"></span><textarea id="labPrompts" rows="5" data-i18n-placeholder="rework.promptHint"></textarea></label>
+            <label><span data-i18n="gen.negative"></span><textarea id="labNegative" rows="2" data-i18n-placeholder="lab.negativeHint"></textarea></label>
+            <label><span data-i18n="lab.weights"></span><input type="text" id="labWeights" data-i18n-placeholder="lab.weightsHint"></label>
+            <label class="check"><input type="checkbox" id="labWords"> <span data-i18n="lab.words"></span></label>
+            <label class="check"><input type="checkbox" id="labBaseline"> <span data-i18n="lab.baseline"></span></label>
+            <div class="row">
+                <label>Seed<input type="text" id="labSeed" inputmode="numeric" data-i18n-placeholder="lab.seedHint"></label>
+                <label><span data-i18n="common.steps"></span><input type="text" id="labSteps" inputmode="numeric" data-i18n-placeholder="lab.asIs"></label>
+                <label>CFG<input type="text" id="labCfg" inputmode="decimal" data-i18n-placeholder="lab.asIs"></label>
+            </div>
+            <div class="row">
+                <label><span data-i18n="gen.ratio"></span><select id="labRatio"></select></label>
+                <label><span data-i18n="gen.megapixels"></span><input type="text" id="labMegapixels" inputmode="decimal"></label>
+            </div>
+            <div id="labChosen"></div>
+            <p class="hint" id="labNote"></p>
+        </div>
+        </div>
+        <div class="actions">
+            <div class="row">
+                <button type="submit" id="generate" title="Ctrl+Enter" data-i18n="gen.run"></button>
+                <label id="runsField" data-i18n-title="gen.runs"><input type="number" name="runs" min="1" max="100" data-i18n-label="gen.runs"></label>
+            </div>
+            <div class="row">
+                <button type="button" id="endless" aria-pressed="false" data-i18n-title="endless.hint" data-i18n="endless.start"></button>
+                <button type="button" id="interrupt" data-i18n="gen.stopAll"></button>
+            </div>
+        </div>
+    </form>
+    <main>
+        <div id="viewSwitch" class="segments">
+            <button type="button" id="viewWork" aria-pressed="true" data-i18n="stage.source"></button>
+            <button type="button" id="viewResult" aria-pressed="false" data-i18n="stage.result"></button>
+        </div>
+        <div id="spotsView" hidden><img id="spotsPicture" alt=""></div>
+        <section id="paint" hidden>
+            <div id="paintTools">
+                <label class="check"><input type="radio" name="inpaintMode" value="mask" form="form"> <span data-i18n="paint.mask"></span></label>
+                <label class="check"><input type="radio" name="inpaintMode" value="color" form="form"> <span data-i18n="paint.color"></span></label>
+                <input type="color" name="inpaintColor" form="form" data-i18n-title="paint.colorHint">
+                <label class="check" data-i18n-title="paint.pickerHint"><input type="checkbox" id="paintPicker"> <span data-i18n="paint.picker"></span></label>
+                <label class="check"><span data-i18n="paint.brush"></span> <input type="range" name="inpaintBrush" form="form" min="2" max="400" step="2"></label>
+                <label class="check"><input type="checkbox" id="paintEraser"> <span data-i18n="paint.eraser"></span></label>
+                <label class="check" data-i18n-title="paint.colorOnly"><span data-i18n="paint.alpha"></span> <input type="range" name="inpaintAlpha" form="form" min="0.1" max="1" step="0.05"></label>
+                <label class="check" data-i18n-title="paint.colorOnly"><span data-i18n="paint.soft"></span> <input type="range" name="inpaintSoft" form="form" min="0" max="1" step="0.05"></label>
+                <button type="button" id="paintFit" hidden data-i18n="paint.fit"></button>
+                <button type="button" id="paintUndo" data-i18n="paint.undo"></button>
+                <button type="button" id="paintClear" data-i18n="paint.clear"></button>
+            </div>
+            <div id="paintStage">
+                <div id="paintView">
+                    <img id="paintPicture" alt="" draggable="false">
+                    <canvas id="paintSketch"></canvas>
+                    <canvas id="paintCanvas"></canvas>
+                </div>
+                <div id="paintCursor" hidden></div>
+            </div>
+            <details class="help"><summary data-i18n="paint.help"></summary>
+                <p class="hint" data-i18n="paint.helpText"></p>
+            </details>
+        </section>
+        <section id="grid" hidden>
+            <header><b id="gridTitle"></b> <button type="button" id="gridClose" data-i18n="grid.close"></button></header>
+            <div id="gridCells"></div>
+        </section>
+        <section id="libraryMain">
+            <div id="libraryList">
+                <p class="hint" id="libraryNote" role="status"></p>
+                <div id="libraryCards" class="lora-results"></div>
+            </div>
+            <aside id="loraCard" hidden></aside>
+        </section>
+
+        <section id="labMain">
+            <nav class="lab-views">
+                <button type="button" id="labTabPick" data-i18n="lab.pick"></button>
+                <button type="button" id="labTabResults" data-i18n="lab.results"></button>
+            </nav>
+            <div id="labPick">
+                <div class="lab-filter">
+                    <input type="search" id="labSearch" data-i18n-placeholder="lab.searchHint">
+                    <select id="labFolder"></select>
+                    <button type="button" id="labMarkShown" data-i18n="lab.markShown"></button>
+                    <button type="button" id="labMarkUsed" data-i18n="lab.markUsed"></button>
+                    <button type="button" id="labMarkNone" data-i18n="lab.markNone"></button>
+                </div>
+                <div id="labCards"></div>
+            </div>
+            <div id="labResults" hidden></div>
+        </section>
+        <section id="check" hidden>
+            <header><b id="checkTitle"></b>
+                <button type="button" id="checkPrevious" data-i18n="check.previous"></button>
+                <button type="button" id="checkNext" data-i18n="check.next"></button>
+                <button type="button" id="checkClose" data-i18n="check.close"></button></header>
+            <div id="checkCells"></div>
+            <footer id="checkFooter" hidden>
+                <button type="button" id="checkPreviousEnd" data-i18n="check.previous"></button>
+                <button type="button" id="checkNextEnd" data-i18n="check.next"></button>
+                <button type="button" id="checkCloseEnd" data-i18n="check.close"></button>
+            </footer>
+        </section>
+        <div id="compare" hidden>
+            <div id="compareBox">
+                <div id="compareStage">
+                    <img id="compareBefore" data-i18n-alt="compare.beforeAlt" draggable="false">
+                    <img id="compareAfter" data-i18n-alt="compare.afterAlt" draggable="false">
+                    <b data-i18n="compare.before"></b>
+                    <b data-i18n="compare.after"></b>
+                </div>
+                <input type="range" id="compareSlider" min="0" max="100" step="0.5" data-i18n-label="compare.slider">
+            </div>
+            <div class="row">
+                <label class="check"><input type="checkbox" id="compareFull"> <span data-i18n="compare.full"></span></label>
+                <button type="button" id="compareClose" data-i18n="compare.close"></button>
+            </div>
+        </div>
+        <img id="result" alt="" data-i18n-title="picture.actions" hidden>
+        <div id="pictureActions" hidden>
+            <button type="button" data-action="detail" data-i18n="picture.detail"></button>
+            <button type="button" data-action="inpaint" data-i18n="nav.inpaint"></button>
+            <button type="button" data-action="upscale" data-i18n="picture.upscale"></button>
+            <button type="button" data-action="control" data-i18n="picture.control"></button>
+            <button type="button" data-action="caption" data-i18n="picture.caption"></button>
+            <span></span>
+            <button type="button" data-action="restore" data-i18n="picture.restore"></button>
+            <button type="button" data-action="template" data-i18n="picture.template"></button>
+            <button type="button" data-action="compare" data-i18n="picture.compare"></button>
+            <button type="button" data-action="favorite" data-i18n="picture.favorite"></button>
+            <button type="button" data-action="delete" data-i18n="common.delete"></button>
+        </div>
+        <p id="status"></p>
+        <progress id="progress" value="0" max="1" hidden></progress>
+    </main>
+    <aside id="films">
+        <button type="button" id="queueToggle" aria-expanded="false" aria-controls="queue" data-i18n="queue.title"></button>
+        <div id="history"></div>
+        <button type="button" id="openLibrary" data-i18n="gallery.open"></button>
+    </aside>
+    <aside id="queue" hidden>
+        <header>
+            <b data-i18n="queue.title"></b>
+            <button type="button" id="queueClose" data-i18n-title="common.close">✕</button>
+        </header>
+        <div id="queueList"></div>
+    </aside>
+    <div id="library" hidden>
+        <header>
+            <input type="search" id="librarySearch" data-i18n-placeholder="gallery.searchHint">
+            <label class="check"><input type="checkbox" id="libraryFavorites"> <span data-i18n="gallery.favorites"></span></label>
+            <span id="libraryCount"></span>
+            <button type="button" id="librarySelect" aria-pressed="false" data-i18n="gallery.select"></button>
+            <span id="libraryActions" hidden>
+                <b id="librarySelected"></b>
+                <button type="button" id="libraryAll" data-i18n="gallery.all"></button>
+                <button type="button" id="libraryMark" data-i18n="picture.favorite"></button>
+                <button type="button" id="libraryRemove" data-i18n="common.delete"></button>
+            </span>
+            <button type="button" id="libraryClose" data-i18n="common.close"></button>
+        </header>
+        <div id="libraryGrid"></div>
+        <button type="button" id="libraryMore" hidden data-i18n="gallery.more"></button>
+    </div>
+    <div id="pictureMenu" popover>
+        <button type="button" data-action="restore" data-i18n="picture.restore"></button>
+        <button type="button" data-action="template" data-i18n="picture.templateLong"></button>
+        <button type="button" data-action="upscale" data-i18n="picture.upscale"></button>
+        <button type="button" data-action="detail" data-i18n="picture.detail"></button>
+        <button type="button" data-action="inpaint" data-i18n="nav.inpaint"></button>
+        <button type="button" data-action="caption" data-i18n="picture.caption"></button>
+        <button type="button" data-action="control" data-i18n="picture.controlLong"></button>
+        <button type="button" data-action="compare" data-i18n="picture.compareLong"></button>
+        <button type="button" data-action="favorite" data-i18n="picture.favorite"></button>
+        <button type="button" data-action="delete" data-i18n="common.delete"></button>
+        <a target="_blank" data-i18n="picture.openFull"></a>
+    </div>
+    <script type="module" src="/anima-studio/static/app.js"></script>
+</body>
+</html>

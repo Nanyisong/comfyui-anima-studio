@@ -1,0 +1,2 @@
+# What ComfyUI does not bring: only for the booru tags of the "Describe" page and the tag completion
+onnxruntime

@@ -1,0 +1,157 @@
+// The files the studio cannot work without: what is found, what is missing, and a button
+// to download them. A notice at the top of the generating pages offers it at first use.
+
+import { $, element } from '../core/dom.js';
+import { componentServer } from '../comfy/components.js';
+import { t } from '../i18n/index.js';
+
+// The pages that need the models
+const WORKING = ['generate', 'upscale', 'detail', 'inpaint'];
+const POLL_MS = 1500;
+
+const sizeText = (bytes) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} ${t('unit.gb')}` : `${Math.round(bytes / 1e6)} ${t('unit.mb')}`);
+
+// What to say of one file now. `chosen`: another file the settings name in its place
+export function stateOf(item, job, chosen = false) {
+    if (item.present) return { state: 'present', text: t('components.present') };
+    if (chosen) return { state: 'present', text: t('components.chosen') };
+    if (job?.state === 'waiting') return { state: 'loading', text: t('download.state.waiting') };
+    if (job?.state === 'loading') {
+        const percent = job.total ? Math.floor((100 * job.done) / job.total) : 0;
+        return { state: 'loading', text: t('components.loading', { percent }) };
+    }
+    if (job?.state === 'error') return { state: 'error', text: t(job.error, job.errorParams) };
+    return { state: 'missing', text: item.required ? t('components.missing') : t('components.optional') };
+}
+
+export class Components {
+    #data = null;
+    #timer = null;
+    // Something was downloaded: ComfyUI lists it, but the page has not asked yet
+    #arrived = false;
+    #seenBusy = false;
+
+    constructor(studio) {
+        this.studio = studio;
+    }
+
+    mount() {
+        $('missingGet').addEventListener('click', () => (this.#arrived ? location.reload() : this.#getRequired()));
+        $('missingSee').addEventListener('click', () => this.studio.preferences.open());
+        return this.refresh();
+    }
+
+    async refresh() {
+        clearTimeout(this.#timer);
+        try {
+            this.#data = await componentServer.list();
+        } catch {
+            // A server without the route: nothing to offer
+            this.#data = null;
+        }
+        const busy = this.#data?.jobs.some((job) => ['waiting', 'loading'].includes(job.state));
+        if (busy) this.#seenBusy = true;
+        else if (this.#seenBusy) this.#arrived = true;
+        this.#draw();
+        if (busy) this.#timer = setTimeout(() => this.refresh(), POLL_MS);
+    }
+
+    // The tab has changed: the notice is for the pages that generate
+    show() {
+        this.#drawNotice();
+    }
+
+    // The settings have named other files
+    redraw() {
+        if (this.#data) this.#draw();
+    }
+
+    // The encoder and the VAE of the settings stand in for the ones of the list, and any
+    // model of Anima that ComfyUI offers for the one of the list
+    #chosen(item) {
+        const { fields, capabilities } = this.studio;
+        if (item.role === 'model') return (capabilities.models ?? []).some((name) => /anima/i.test(name));
+        // A Turbo model of its own, or a Turbo LoRA, does the same
+        if (item.role === 'turbo') return [...(capabilities.models ?? []), ...(capabilities.loraFiles ?? [])].some((name) => /turbo/i.test(name));
+        return (item.role === 'encoder' && fields.clipModel.value !== '') || (item.role === 'vae' && fields.vaeModel.value !== '');
+    }
+
+    #missing() {
+        return this.#data?.items.filter((item) => item.required && !item.present && !this.#chosen(item)) ?? [];
+    }
+
+    #job(id) {
+        return this.#data.jobs.find((job) => job.id === id);
+    }
+
+    #draw() {
+        const list = $('componentList');
+        if (!this.#data) {
+            list.replaceChildren(element('p', { className: 'hint', textContent: t('net.restart') }));
+            this.#drawNotice();
+            return;
+        }
+        list.replaceChildren(...this.#data.items.map((item) => this.#row(item)));
+        this.#drawNotice();
+    }
+
+    #row(item) {
+        const job = this.#job(item.id);
+        const { state, text } = stateOf(item, job, this.#chosen(item));
+        const row = element('div', { className: `component ${state}` });
+        const name = element('div', { className: 'component-name' });
+        name.append(element('b', { textContent: t(`component.${item.role}`) }), element('span', { className: 'hint', textContent: ` ${item.file}, ${sizeText(item.size)}` }));
+        const note = element('span', { className: 'component-state', textContent: text });
+        row.append(name, note);
+        if (state === 'missing' || state === 'error') {
+            const get = element('button', { type: 'button', textContent: t('components.get') });
+            get.addEventListener('click', () => this.#start(item.id));
+            row.append(get);
+        } else if (state === 'loading') {
+            const stop = element('button', { type: 'button', textContent: t('common.cancel') });
+            stop.addEventListener('click', async () => {
+                await componentServer.cancel(item.id).catch(() => {});
+                this.refresh();
+            });
+            row.append(stop);
+        }
+        return row;
+    }
+
+    #drawNotice() {
+        const wanted = this.#missing();
+        const busy = wanted.some((item) => ['waiting', 'loading'].includes(this.#job(item.id)?.state));
+        const here = WORKING.includes(this.studio.values.tab);
+        // The files are in place but the page still lists the old ones
+        if (this.#arrived) {
+            $('missing').hidden = !here;
+            $('missingText').textContent = t('components.arrived');
+            $('missingGet').textContent = t('components.reload');
+            $('missingGet').hidden = false;
+            return;
+        }
+        $('missingGet').textContent = t('components.getAll');
+        $('missing').hidden = !wanted.length || !here;
+        if (!wanted.length) return;
+        const size = wanted.reduce((sum, item) => sum + item.size, 0);
+        $('missingText').textContent = busy
+            ? t('components.noticeBusy')
+            : t('components.notice', { names: wanted.map((item) => t(`component.${item.role}`)).join(', '), size: sizeText(size) });
+        $('missingGet').hidden = busy;
+    }
+
+    async #start(id) {
+        try {
+            await componentServer.download(id);
+        } catch (error) {
+            $('missingText').textContent = error.message;
+        }
+        await this.refresh();
+    }
+
+    async #getRequired() {
+        for (const item of this.#missing().filter((each) => !this.#job(each.id)?.state?.match(/waiting|loading/))) {
+            await this.#start(item.id);
+        }
+    }
+}

@@ -1,0 +1,2107 @@
+@font-face {
+    font-family: Golos;
+    src: url(fonts/GolosText.ttf);
+    font-weight: 400 900;
+    font-display: swap;
+}
+
+/* Neutral greys, so that the colours of a picture are judged as they are. Three colours,
+   after the pencils of an animation correction: yellow is what will run, blue is what is
+   chosen, red is what will be redrawn or removed. */
+:root {
+    --table: #262626;
+    --panel: #303030;
+    --well: #1e1e1e;
+    --line: #474747;
+    --text: #ececea;
+    --quiet: #a8a8a5;
+    --yellow: #f2c95c;
+    --blue: #6ea8f0;
+    --red: #ee6a72;
+    --chosen: rgb(110 168 240 / 0.18);
+    color-scheme: dark;
+    font: 14px/1.45 Golos, system-ui, sans-serif;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+[hidden] {
+    display: none !important;
+}
+
+/* ---- the page: the sections, the settings, the picture, the history ---- */
+
+/* The widths of the columns as chosen; a narrow window holds the wide ones back */
+:root {
+    --bar: 176px;
+    --form: 400px;
+    --films: 260px;
+    --card: 380px;
+}
+
+body {
+    --form-w: min(var(--form), 40vw);
+    --films-w: min(var(--films), 30vw);
+    --card-w: min(var(--card), 40vw);
+    display: grid;
+    grid-template-columns: var(--bar) var(--form-w) minmax(0, 1fr) var(--films-w);
+    grid-template-rows: minmax(0, 1fr);
+    height: 100vh;
+    margin: 0;
+    overflow: hidden;
+    background: var(--table);
+    color: var(--text);
+}
+
+#tabs {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    padding: 14px 0 12px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    border-right: 1px solid var(--line);
+}
+
+#tabs header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 2px;
+    margin: 0 6px 14px 12px;
+}
+
+h1 {
+    margin: 0;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 15px;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+#barToggle {
+    flex: none;
+    padding: 2px 9px;
+    border-color: transparent;
+    color: var(--quiet);
+}
+
+/* Put away: only the way back and the queue are left of the bar */
+body.bar-hidden {
+    grid-template-columns: 44px var(--form-w) minmax(0, 1fr) var(--films-w);
+}
+
+body.bar-hidden :is(h1, #tabs section) {
+    display: none;
+}
+
+body.bar-hidden #tabs header {
+    justify-content: center;
+    margin: 0;
+}
+
+/* The settings are no section: a gear beside the name */
+#tabs .settings-link {
+    flex: none;
+    padding: 2px 6px;
+    border-color: transparent;
+    color: var(--quiet);
+    font-size: 16px;
+}
+
+/* Put away, the gear stands under the way back */
+body.bar-hidden #tabs header {
+    flex-direction: column;
+    gap: 6px;
+}
+
+body.bar-hidden #barToggle {
+    order: -1;
+}
+
+#tabs section {
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid var(--line);
+}
+
+#tabs section > div {
+    display: none;
+    flex-direction: column;
+    padding-bottom: 8px;
+}
+
+#tabs section.open > div {
+    display: flex;
+}
+
+#tabs section button {
+    flex: none;
+    padding: 6px 16px;
+    border: 0;
+    border-left: 3px solid transparent;
+    border-radius: 0;
+    color: var(--quiet);
+    text-align: left;
+}
+
+#tabs section button:hover {
+    color: var(--text);
+}
+
+#tabs .section-name {
+    padding-block: 11px;
+    font-weight: 700;
+}
+
+#tabs section:is(.open, .here) .section-name {
+    color: var(--text);
+}
+
+#tabs section [data-tab] {
+    padding-left: 26px;
+}
+
+#tabs section [data-tab].chosen {
+    border-left-color: var(--yellow);
+    background: var(--panel);
+    color: var(--text);
+}
+
+#queueToggle {
+    flex: none;
+    margin: 10px 10px 0;
+}
+
+form {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: var(--panel);
+}
+
+.settings {
+    flex: 1;
+    min-height: 0;
+    padding: 14px 16px;
+    overflow-y: auto;
+}
+
+.actions {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px 16px;
+    border-top: 1px solid var(--line);
+}
+
+.actions .row > button {
+    flex: 1;
+}
+
+#runsField {
+    flex: none;
+    width: 68px;
+}
+
+#runsField input {
+    height: 100%;
+    text-align: center;
+}
+
+main {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    padding: 14px 16px;
+    overflow-y: auto;
+    text-align: center;
+}
+
+main > * {
+    flex: none;
+    max-width: 100%;
+}
+
+#films {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border-left: 1px solid var(--line);
+}
+
+/* ---- controls ---- */
+
+textarea,
+input,
+select,
+button {
+    padding: 6px 10px;
+    background: var(--well);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    color: inherit;
+    font: inherit;
+}
+
+input,
+select,
+textarea {
+    min-width: 0;
+    max-width: 100%;
+}
+
+textarea {
+    width: 100%;
+    resize: vertical;
+}
+
+input[type="search"] {
+    width: 100%;
+}
+
+button {
+    background: transparent;
+    cursor: pointer;
+}
+
+button:hover:enabled {
+    border-color: var(--quiet);
+}
+
+button:disabled {
+    cursor: default;
+    opacity: 0.45;
+}
+
+:focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 1px;
+}
+
+input[type="range"] {
+    height: 28px;
+    padding: 0;
+    background: none;
+    border: 0;
+    accent-color: var(--blue);
+}
+
+#generate {
+    padding-block: 10px;
+    background: var(--yellow);
+    border-color: var(--yellow);
+    color: #241d06;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+#generate:hover:enabled {
+    background: #f7d67c;
+}
+
+#endless[aria-pressed="true"] {
+    background: var(--chosen);
+    border-color: var(--blue);
+}
+
+p {
+    margin: 0;
+}
+
+a {
+    color: var(--blue);
+}
+
+progress {
+    width: min(520px, 100%);
+    accent-color: var(--yellow);
+}
+
+label {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    color: var(--quiet);
+    font-size: 13px;
+}
+
+label > * {
+    color: var(--text);
+    font-size: 14px;
+}
+
+label.check {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+}
+
+.row {
+    display: flex;
+    gap: 8px;
+}
+
+.row > button {
+    align-self: stretch;
+}
+
+#presetRow > button,
+#presetNaming > button {
+    align-self: flex-end;
+}
+
+.row > select,
+.row > input {
+    width: 100%;
+}
+
+#presetRow,
+#presetNaming,
+.tab > .row:has(> label) {
+    align-items: flex-end;
+}
+
+.tab {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.hint {
+    max-width: 66ch;
+    color: var(--quiet);
+    font-size: 13px;
+}
+
+.note {
+    margin-left: auto;
+    color: var(--quiet);
+    font-size: 13px;
+    font-weight: 400;
+    text-align: right;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* ---- blocks: one line each until they are wanted ---- */
+
+details {
+    border-top: 1px solid var(--line);
+}
+
+details > :not(summary) {
+    margin-top: 10px;
+}
+
+details > :last-child:not(summary) {
+    margin-bottom: 12px;
+}
+
+details + details {
+    margin-top: -12px;
+}
+
+summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 0;
+    font-weight: 600;
+    white-space: nowrap;
+    list-style: none;
+    cursor: pointer;
+}
+
+summary::-webkit-details-marker {
+    display: none;
+}
+
+summary::after {
+    content: "▾";
+    color: var(--quiet);
+    font-weight: 400;
+}
+
+summary:not(:has(.note))::after {
+    margin-left: auto;
+}
+
+details[open] > summary::after {
+    content: "▴";
+}
+
+/* The checkbox of a block is its switch */
+summary input[type="checkbox"] {
+    flex: none;
+    appearance: none;
+    position: relative;
+    width: 34px;
+    height: 20px;
+    margin: 0;
+    padding: 0;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+summary input[type="checkbox"]::after {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--quiet);
+}
+
+summary input[type="checkbox"]:checked {
+    background: var(--blue);
+    border-color: var(--blue);
+}
+
+summary input[type="checkbox"]:checked::after {
+    left: 16px;
+    background: #fff;
+}
+
+summary input[type="checkbox"]:disabled {
+    opacity: 0.4;
+}
+
+.help summary,
+details summary a {
+    white-space: normal;
+}
+
+/* An explanation, folded away */
+.help {
+    border: 0;
+}
+
+.help summary {
+    justify-content: flex-start;
+    padding: 0;
+    color: var(--quiet);
+    font-size: 13px;
+    font-weight: 400;
+}
+
+.help summary::after {
+    margin-left: 0;
+}
+
+.help + details,
+details + .help {
+    margin-top: 0;
+}
+
+/* ---- pictures given to a tab ---- */
+
+.drop {
+    position: relative;
+    flex: none;
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px dashed var(--line);
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.drop span {
+    flex: 1;
+    color: var(--quiet);
+    font-size: 13px;
+}
+
+.drop b {
+    flex: none;
+    padding: 5px 10px;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    font-weight: 400;
+}
+
+/* Out of sight, still reachable by the keyboard */
+.drop input {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    opacity: 0;
+}
+
+.drop:focus-within {
+    border-color: var(--blue);
+}
+
+.picture {
+    display: block;
+    max-width: 100%;
+    max-height: 220px;
+    margin-inline: auto;
+}
+
+.drop ~ .row button,
+#captionReplace,
+#captionAppend {
+    flex: 1;
+}
+
+#size {
+    margin-top: -8px;
+    color: var(--quiet);
+    font-size: 13px;
+}
+
+#controlResult {
+    margin: 8px 0 0;
+    text-align: center;
+    font-size: 13px;
+}
+
+#controlPrepared {
+    max-width: 100%;
+    max-height: 320px;
+}
+
+#loraCheck button {
+    width: 100%;
+}
+
+/* ---- the stage: what is seen depends on the tab ---- */
+
+/* The picture takes whatever height the rest leaves */
+main > #result {
+    flex: 1 1 0;
+    width: 100%;
+    min-height: 320px;
+    object-fit: contain;
+    cursor: pointer;
+}
+
+#pictureActions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+}
+
+#pictureActions button {
+    padding: 5px 9px;
+    font-size: 13px;
+}
+
+#pictureActions span {
+    width: 10px;
+}
+
+#pictureActions [data-action="delete"] {
+    color: var(--red);
+}
+
+/* The bar of a run keeps its room while nothing runs, so that its coming moves nothing */
+#progress[hidden] {
+    display: block !important;
+    visibility: hidden;
+}
+
+#status {
+    min-height: 1.45em;
+    color: var(--quiet);
+    overflow-wrap: anywhere;
+}
+
+.segments {
+    display: flex;
+}
+
+.segments button,
+#paintTools label.check:has([type="radio"]) {
+    border-radius: 0;
+}
+
+.segments button:first-child {
+    border-radius: 4px 0 0 4px;
+}
+
+.segments button:last-child {
+    border-radius: 0 4px 4px 0;
+}
+
+.segments button[aria-pressed="true"] {
+    background: var(--chosen);
+    border-color: var(--blue);
+}
+
+/* Tabs that work on a picture switch between it and what came out */
+#viewSwitch,
+body:not([data-tab="detail"]) #spotsView,
+body.show-result #spotsView,
+body.show-result #paint {
+    display: none;
+}
+
+body[data-tab="inpaint"] #viewSwitch,
+body[data-tab="detail"] main:has(#spotsView:not([hidden])) #viewSwitch {
+    display: flex;
+}
+
+body[data-tab="inpaint"]:not(.show-result) :is(#result, #pictureActions),
+body[data-tab="detail"]:not(.show-result) main:has(#spotsView:not([hidden])) :is(#result, #pictureActions) {
+    display: none;
+}
+
+/* ---- the places the detailer found, over the tinted picture ---- */
+
+#spotsView {
+    position: relative;
+}
+
+#spotsPicture {
+    display: block;
+    max-width: 100%;
+    max-height: calc(100vh - 190px);
+}
+
+.spot {
+    position: absolute;
+    border: 2px solid var(--red);
+    padding: 0 4px;
+    font-weight: bold;
+    text-align: left;
+    text-shadow: 0 0 4px #000;
+    cursor: pointer;
+}
+
+.spot.skipped {
+    border-style: dashed;
+    border-color: var(--quiet);
+}
+
+#spotsList {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.spot-row {
+    display: grid;
+    grid-template-columns: auto 1fr 90px;
+    gap: 4px 10px;
+    align-items: center;
+}
+
+.spot-row textarea {
+    grid-column: 1 / -1;
+}
+
+/* ---- the brush ---- */
+
+#inpaintPreview {
+    display: none;
+}
+
+#paint {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+}
+
+#paintTools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 14px;
+    align-items: center;
+    justify-content: center;
+}
+
+#paintTools label {
+    flex: none;
+}
+
+/* Mask or colour, as two halves of one switch */
+#paintTools label.check:has([type="radio"]) {
+    justify-content: center;
+    min-width: 76px;
+    padding: 6px 12px;
+    border: 1px solid var(--line);
+    cursor: pointer;
+}
+
+#paintTools label.check:nth-of-type(1) {
+    border-radius: 4px 0 0 4px;
+}
+
+#paintTools label.check:nth-of-type(2) {
+    margin-left: -14px;
+    border-radius: 0 4px 4px 0;
+}
+
+#paintTools label.check:has([type="radio"]:checked) {
+    background: var(--chosen);
+    border-color: var(--blue);
+}
+
+#paintTools [type="radio"] {
+    position: absolute;
+    opacity: 0;
+}
+
+#paintTools label:has(:focus-visible) {
+    outline: 2px solid var(--blue);
+}
+
+#paintTools input[type="color"] {
+    width: 44px;
+    height: 34px;
+    padding: 2px;
+}
+
+#paintTools input[name="inpaintAlpha"],
+#paintTools input[name="inpaintSoft"] {
+    width: 80px;
+}
+
+#paintStage {
+    position: relative;
+    overflow: hidden;
+}
+
+/* Zoomed and shifted within the frame */
+#paintView {
+    position: absolute;
+    inset: 0;
+    transform-origin: 0 0;
+}
+
+#paintPicture,
+#paintSketch,
+#paintCanvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+#paintCanvas {
+    opacity: 0.55;
+    cursor: crosshair;
+    touch-action: none;
+}
+
+#paintCursor {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    border: 1px solid #fff;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px #000;
+    pointer-events: none;
+}
+
+/* ---- history and gallery ---- */
+
+#history {
+    display: grid;
+    flex: 1;
+    grid-template-columns: repeat(auto-fill, minmax(80px, 1fr));
+    grid-auto-rows: max-content;
+    gap: 6px;
+    padding: 10px;
+    overflow-y: auto;
+}
+
+#history img {
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    object-fit: contain;
+    background: var(--well);
+    border: 2px solid transparent;
+    cursor: pointer;
+}
+
+#history img.chosen {
+    border-color: var(--blue);
+}
+
+#openLibrary {
+    margin: 10px;
+}
+
+/* The whole gallery covers the page */
+#library {
+    position: fixed;
+    inset: 0;
+    z-index: 10;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    overflow-y: auto;
+    background: var(--table);
+}
+
+#library header {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+}
+
+#librarySearch {
+    flex: 1;
+}
+
+#library header label {
+    flex: none;
+}
+
+#libraryActions {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+}
+
+#libraryGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 8px;
+}
+
+#libraryGrid img {
+    width: 100%;
+    aspect-ratio: 1;
+    object-fit: contain;
+    background: var(--well);
+    cursor: pointer;
+}
+
+#history img.favorite,
+#libraryGrid img.favorite {
+    box-shadow: 0 0 0 2px var(--yellow);
+}
+
+#libraryGrid img.picked {
+    outline: 3px solid var(--blue);
+    outline-offset: -3px;
+    opacity: 0.6;
+}
+
+#libraryMore {
+    align-self: center;
+}
+
+/* ---- LoRA cards and rows ---- */
+
+.lora-results {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+    grid-auto-rows: max-content;
+    gap: 6px;
+    max-height: 420px;
+    overflow-y: auto;
+}
+
+.lora-results:empty {
+    display: none;
+}
+
+.lora-card {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 4px;
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.lora-card .lora-preview {
+    width: 100%;
+    height: 150px;
+}
+
+.lora-preview {
+    object-fit: cover;
+    border-radius: 4px;
+}
+
+/* The drawn picture of a LoRA that has none */
+.lora-preview.none {
+    flex: none;
+    background: var(--well) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23808080' stroke-width='1.5'%3E%3Crect x='3' y='4' width='18' height='16' rx='2'/%3E%3Ccircle cx='9' cy='10' r='2'/%3E%3Cpath d='M4 18l5-5 4 4 3-3 4 4'/%3E%3C/svg%3E") center / min(45%, 56px) no-repeat;
+}
+
+body.blur-adult .blurred {
+    filter: blur(8px);
+    /* The blur would spread over what lies around */
+    clip-path: inset(0);
+}
+
+.lora-card.chosen {
+    background: var(--chosen);
+    border-color: var(--blue);
+}
+
+.lora-selected {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.lora-row {
+    display: grid;
+    grid-template-columns: auto auto 1fr auto;
+    align-items: center;
+    gap: 6px;
+}
+
+.lora-row .lora-preview {
+    width: 40px;
+    height: 52px;
+}
+
+.lora-row.inactive .lora-name {
+    opacity: 0.5;
+}
+
+.lora-name {
+    overflow-wrap: anywhere;
+}
+
+.lora-row label {
+    grid-column: span 2;
+}
+
+.lora-row label input {
+    width: 80px;
+}
+
+.lora-words {
+    display: flex;
+    flex-wrap: wrap;
+    grid-column: 1 / -1;
+    gap: 4px;
+}
+
+.lora-words button {
+    padding: 2px 8px;
+    font-size: 12px;
+}
+
+.lora-words button.used {
+    background: var(--chosen);
+    border-color: var(--blue);
+}
+
+/* The picture and the name of a chosen LoRA open its card */
+.lora-open {
+    padding: 0;
+    background: none;
+    border: 0;
+    text-align: left;
+}
+
+.lora-open.lora-name:hover {
+    text-decoration: underline;
+}
+
+/* The card of a LoRA in a window of its own */
+.lora-dialog {
+    width: min(480px, 94vw);
+    max-height: 92vh;
+    padding: 0;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: inherit;
+    overflow-y: auto;
+}
+
+.lora-dialog::backdrop {
+    background: rgb(0 0 0 / 0.6);
+}
+
+/* ---- the menu of a picture, which opens at the click ---- */
+
+#pictureMenu {
+    position: fixed;
+    inset: auto;
+    margin: 0;
+    padding: 6px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    color: inherit;
+}
+
+#pictureMenu:popover-open {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+#pictureMenu button,
+#pictureMenu a {
+    text-align: left;
+}
+
+#pictureMenu a {
+    padding: 6px 10px;
+}
+
+/* ---- tags offered under the prompt being typed ---- */
+
+#tagList {
+    position: absolute;
+    z-index: 12;
+    display: flex;
+    flex-direction: column;
+    background: var(--well);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+}
+
+#tagList button {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 4px 8px;
+    border: 0;
+    border-radius: 0;
+    text-align: left;
+}
+
+#tagList button.chosen {
+    background: var(--chosen);
+}
+
+#tagList button.character {
+    color: #8fd48f;
+}
+
+#tagList small {
+    color: var(--quiet);
+}
+
+/* ---- from a file, lists ---- */
+
+#fileInfo dl {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 10px;
+    margin: 6px 0 0;
+    font-size: 13px;
+}
+
+#fileInfo dt {
+    color: var(--quiet);
+}
+
+#fileInfo dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+#listResult {
+    overflow-wrap: anywhere;
+}
+
+#listResult:empty {
+    display: none;
+}
+
+/* ---- a row of variants and the check of a list ---- */
+
+#grid,
+#check {
+    width: 100%;
+}
+
+#gridCells {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 8px;
+    margin-top: 8px;
+}
+
+#gridCells figure,
+#checkCells figure {
+    margin: 0;
+}
+
+#gridCells img,
+#checkCells img {
+    width: 100%;
+    cursor: pointer;
+}
+
+#gridCells div {
+    display: grid;
+    place-items: center;
+    min-height: 160px;
+    background: var(--well);
+}
+
+#checkFooter {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    padding: 12px 0 4px;
+}
+
+#check header {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+    justify-content: center;
+}
+
+#checkCells {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 8px;
+    margin-top: 8px;
+}
+
+#checkCells figure {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+#checkCells div {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 2 / 3;
+    background: var(--well);
+}
+
+#checkCells figcaption {
+    flex: 1;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+#checkCells .dimmed img,
+#checkCells .dimmed figcaption {
+    opacity: 0.3;
+}
+
+/* ---- the LoRA lab: its settings in the column, its cards and pictures beside it ---- */
+
+#labMain {
+    display: none;
+    width: 100%;
+}
+
+body.lora-tab {
+    grid-template-columns: var(--bar) var(--form-w) minmax(0, 1fr) 44px;
+}
+
+body.lora-tab.bar-hidden {
+    grid-template-columns: 44px var(--form-w) minmax(0, 1fr) 44px;
+}
+
+body.lora-tab #labMain {
+    display: block;
+}
+
+body.lora-tab :is(#history, #openLibrary, main > :not(#labMain, #libraryMain, #status, #progress)) {
+    display: none;
+}
+
+/* Where there is no history, its column holds only the way to the queue */
+@media (min-width: 1101px) {
+    body.lora-tab #queueToggle {
+        margin: 10px auto 0;
+        padding: 10px 6px;
+        writing-mode: vertical-rl;
+    }
+}
+
+.lab-views {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 12px;
+}
+
+.lab-views button[aria-pressed="true"] {
+    background: var(--chosen);
+    border-color: var(--blue);
+}
+
+#tabLora :is(input[type="text"], textarea, select) {
+    width: 100%;
+}
+
+#labNote:empty {
+    display: none;
+}
+
+.lab-chosen {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px;
+    margin-bottom: 6px;
+    padding: 6px;
+    background: var(--well);
+    border-radius: 6px;
+    font-size: 13px;
+}
+
+.lab-chosen span {
+    overflow-wrap: anywhere;
+}
+
+.lab-chosen :is(select, input, textarea) {
+    grid-column: 1 / -1;
+}
+
+.lab-filter {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.lab-filter input {
+    flex: 1;
+    width: auto;
+    min-width: 160px;
+}
+
+.lab-filter select {
+    width: auto;
+}
+
+#labCards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 8px;
+}
+
+#labCards .lora-card[aria-pressed="true"] {
+    background: var(--chosen);
+    border-color: var(--blue);
+    outline: 2px solid var(--blue);
+}
+
+.lab-row {
+    margin-bottom: 18px;
+    text-align: left;
+}
+
+.lab-name {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    margin-bottom: 6px;
+    overflow-wrap: anywhere;
+}
+
+.lab-name .lora-name {
+    font-size: 16px;
+    font-weight: bold;
+}
+
+.lab-strip {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+}
+
+.lab-strip figure {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 4px;
+    width: 220px;
+    margin: 0;
+    font-size: 13px;
+}
+
+.lab-strip img {
+    width: 100%;
+    cursor: zoom-in;
+}
+
+.lab-strip figure > div {
+    display: grid;
+    place-items: center;
+    aspect-ratio: 2 / 3;
+    background: var(--well);
+}
+
+.lab-look {
+    padding: 0;
+    background: none;
+    border: 0;
+    cursor: zoom-out;
+}
+
+.lab-look::backdrop {
+    background: rgb(0 0 0 / 0.85);
+}
+
+.lab-look img {
+    display: block;
+    max-width: 94vw;
+    max-height: 94vh;
+}
+
+.lab-card-name {
+    text-decoration: underline dotted;
+    cursor: pointer;
+}
+
+.lab-card-name:hover {
+    color: var(--blue);
+}
+
+/* ---- before and after, in place of the picture: the upper one is cut at the slider ---- */
+
+#compare {
+    /* The height the rest of the stage takes */
+    --below: 190px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+}
+
+body:is([data-tab="detail"], [data-tab="inpaint"]) #compare {
+    --below: 235px;
+}
+
+body:has(#compare:not([hidden])) main > #result {
+    display: none;
+}
+
+#compare .row {
+    align-items: center;
+    gap: 16px;
+}
+
+#compare label {
+    flex: none;
+}
+
+#compareBox {
+    display: flex;
+    flex-direction: column;
+    flex: none;
+    gap: 4px;
+}
+
+/* Scrolled from its left edge */
+#compareBox.full {
+    align-self: flex-start;
+}
+
+/* The ends of the track are those of the picture */
+#compareSlider {
+    width: 100%;
+    margin: 0;
+}
+
+#compareStage {
+    --split: 50%;
+    position: relative;
+    cursor: ew-resize;
+    touch-action: none;
+}
+
+#compareStage img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+#compareStage::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--split);
+    width: 2px;
+    background: var(--red);
+}
+
+#compareStage b {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 1;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: rgb(0 0 0 / 0.6);
+    font-weight: 600;
+    pointer-events: none;
+}
+
+#compareStage b:last-of-type {
+    right: 8px;
+    left: auto;
+}
+
+#pictureActions [aria-pressed="true"] {
+    background: var(--chosen);
+    border-color: var(--blue);
+}
+
+/* ---- the runs waiting in ComfyUI: a drawer at the right, opened from the bar ---- */
+
+#queue {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 6;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: var(--films-w);
+    padding: 12px;
+    background: var(--panel);
+    border-left: 1px solid var(--line);
+}
+
+/* The open queue takes the place of the history, as wide as it. Where there is none,
+   it takes its room instead of lying over the page */
+@media (min-width: 1101px) {
+    body.lora-tab:has(#queue:not([hidden])) main {
+        margin-right: calc(var(--films-w) - 44px);
+    }
+}
+
+#queue > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+#queue > label {
+    flex: none;
+}
+
+#queueList {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 8px;
+    min-height: 0;
+    overflow-y: auto;
+}
+
+.queue-card {
+    --done: 0%;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    flex: none;
+    gap: 2px 8px;
+    align-items: center;
+    padding: 8px 10px;
+    background: var(--well);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+}
+
+/* The one being drawn fills up along its bottom edge */
+.queue-card.active {
+    border-color: var(--yellow);
+    background: linear-gradient(var(--yellow) 0 0) bottom left / var(--done) 3px no-repeat var(--well);
+}
+
+.queue-card button {
+    padding: 0 6px;
+    border: 0;
+    color: var(--quiet);
+}
+
+/* Two lines of what the picture is about */
+.queue-card p {
+    grid-column: 1 / -1;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    color: var(--quiet);
+}
+
+.queue-others {
+    color: var(--quiet);
+    font-size: 13px;
+}
+
+/* The stages of a run, with the one under way marked */
+.queue-card ol {
+    grid-column: 1 / -1;
+    margin: 4px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.queue-card li {
+    color: var(--quiet);
+}
+
+.queue-card li::before {
+    content: "○";
+    display: inline-block;
+    width: 1.4em;
+}
+
+.queue-card li.passed::before {
+    content: "✓";
+    color: #8fd48f;
+}
+
+.queue-card li.now {
+    color: var(--text);
+    font-weight: bold;
+}
+
+.queue-card li.now::before {
+    content: "●";
+    color: var(--yellow);
+}
+
+/* ---- narrow windows: one column that scrolls ---- */
+
+@media (max-width: 1100px) {
+    body,
+    body.lora-tab {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto;
+        height: auto;
+        overflow: visible;
+    }
+
+    #tabs {
+        flex-flow: row wrap;
+        align-items: start;
+        gap: 0 12px;
+        padding: 10px 12px;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
+    }
+
+    #tabs header {
+        width: 100%;
+        justify-content: space-between;
+        margin: 0 0 6px;
+    }
+
+    /* The sections in one row, the pages of the open one under it */
+    #tabs section {
+        display: contents;
+    }
+
+    #tabs section.open > div {
+        order: 1;
+        flex-flow: row wrap;
+        width: 100%;
+        padding: 6px 0 0;
+    }
+
+    #tabs section [data-tab] {
+        padding-left: 12px;
+        border-left: 0;
+        border-bottom: 3px solid transparent;
+    }
+
+    #tabs section [data-tab].chosen {
+        border-bottom-color: var(--yellow);
+    }
+
+    #queueToggle {
+        position: fixed;
+        top: 8px;
+        right: 8px;
+        z-index: 5;
+        margin: 0;
+    }
+
+    main > #result {
+        flex: none;
+        max-height: 80vh;
+    }
+
+    #films {
+        border: 0;
+    }
+
+    #history {
+        grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+    }
+}
+
+/* ---- the library of LoRAs: the cards, and the card of one of them beside them ---- */
+
+body:not([data-tab="library"]) #libraryMain,
+body[data-tab="library"] #labMain {
+    display: none;
+}
+
+body[data-tab="library"] main {
+    padding: 0;
+    overflow: hidden;
+}
+
+#libraryMain {
+    display: flex;
+    flex: 1 1 0;
+    min-height: 0;
+    width: 100%;
+}
+
+#libraryList {
+    flex: 1;
+    min-width: 0;
+    padding: 14px;
+    overflow-y: auto;
+}
+
+#libraryCards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 8px;
+    max-height: none;
+}
+
+.library-cell {
+    position: relative;
+    display: flex;
+}
+
+.library-cell .lora-card {
+    flex: 1;
+    min-width: 0;
+}
+
+.library-cell .lora-card .lora-preview {
+    width: 100%;
+    height: auto;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+}
+
+.library-cell.open .lora-card {
+    border-color: var(--yellow);
+}
+
+.library-add {
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    background: rgb(0 0 0 / 0.65);
+    font-size: 18px;
+    line-height: 1;
+}
+
+.library-add[aria-pressed="true"] {
+    border-color: var(--blue);
+    background: var(--chosen);
+}
+
+#loraCard {
+    flex: 0 0 var(--card-w);
+    border-left: 1px solid var(--line);
+    background: var(--panel);
+    overflow-y: auto;
+}
+
+.card-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    text-align: left;
+}
+
+.card-panel > .row {
+    flex-wrap: wrap;
+}
+
+.card-panel > .row > button {
+    flex: 1 0 auto;
+}
+
+.card-panel[hidden] {
+    display: none;
+}
+
+.card-panel header {
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.card-panel h2 {
+    margin: 0;
+    font-size: 17px;
+    overflow-wrap: anywhere;
+}
+
+.card-panel > .lora-preview {
+    flex: none;
+    align-self: center;
+    max-width: 100%;
+    max-height: 360px;
+    object-fit: contain;
+}
+
+.card-panel > .lora-preview.none {
+    width: 200px;
+    height: 240px;
+}
+
+.card-panel p {
+    margin: 0;
+}
+
+.card-panel [aria-pressed="true"] {
+    border-color: var(--blue);
+    background: var(--chosen);
+}
+
+.card-panel :is(details, .card-edit) {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.card-panel details > :not(summary) {
+    margin-top: 8px;
+}
+
+.card-panel button.danger {
+    color: var(--red);
+}
+
+.card-note:empty,
+.card-panel .hint:empty {
+    display: none;
+}
+
+.card-text {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.card-example {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin-bottom: 14px;
+}
+
+.card-example :is(img, video) {
+    max-width: 100%;
+    max-height: 300px;
+    align-self: start;
+}
+
+.card-example p {
+    max-height: 8em;
+    overflow-y: auto;
+    overflow-wrap: anywhere;
+}
+
+.card-mine {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+}
+
+.card-mine button {
+    padding: 0;
+}
+
+.card-mine img {
+    display: block;
+    width: 100%;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+}
+
+#tabLibrary details > :not(summary) {
+    margin-top: 8px;
+}
+
+#tabLibrary details > button {
+    width: 100%;
+}
+
+#downloadChoice,
+#downloadList,
+#downloadJobs,
+#orderList {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+#downloadChoice[hidden] {
+    display: none;
+}
+
+#downloadUrl {
+    width: 100%;
+}
+
+.download-found {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--line);
+    overflow-wrap: anywhere;
+}
+
+.download-found small:empty {
+    display: none;
+}
+
+#downloadClear[hidden] {
+    display: none;
+}
+
+.download-job {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 8px;
+    align-items: center;
+}
+
+.download-job :is(small, progress) {
+    grid-column: 1 / -1;
+    width: 100%;
+}
+
+.order-line {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+}
+
+.order-line span {
+    flex: 1 1 100%;
+    overflow-wrap: anywhere;
+}
+
+@media (max-width: 1100px) {
+    #libraryMain {
+        flex: none;
+        flex-direction: column;
+    }
+
+    #loraCard {
+        flex: none;
+        order: -1;
+        border-left: 0;
+    }
+}
+
+/* ---- the edges of the columns, to drag ---- */
+
+.resize {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    z-index: 7;
+    width: 7px;
+    cursor: col-resize;
+    touch-action: none;
+}
+
+.resize:is(:hover, :active, :focus-visible) {
+    background: var(--blue);
+    opacity: 0.6;
+}
+
+.resize[data-resize="bar"] {
+    left: calc(var(--bar) - 4px);
+}
+
+body.bar-hidden {
+    --bar-shown: 44px;
+}
+
+.resize[data-resize="form"] {
+    left: calc(var(--bar-shown, var(--bar)) + var(--form-w) - 4px);
+}
+
+.resize:is([data-resize="films"], [data-resize="queue"]) {
+    right: calc(var(--films-w) - 3px);
+}
+
+.resize[data-resize="card"] {
+    right: calc(44px + var(--card-w) - 3px);
+}
+
+body:has(#queue:not([hidden])) .resize[data-resize="card"] {
+    right: calc(var(--films-w) + var(--card-w) - 3px);
+}
+
+/* Each edge only where its column is */
+body.bar-hidden .resize[data-resize="bar"],
+body.lora-tab .resize[data-resize="films"],
+body:not(.lora-tab) .resize[data-resize="queue"],
+body:not(:has(#queue:not([hidden]))) .resize[data-resize="queue"],
+body:not([data-tab="library"]) .resize[data-resize="card"],
+body:has(#loraCard[hidden]) .resize[data-resize="card"] {
+    display: none;
+}
+
+@media (max-width: 1100px) {
+    .resize {
+        display: none !important;
+    }
+
+    /* Over the page here, and not tied to a column */
+    #queue {
+        width: min(300px, 90vw);
+    }
+}
+
+/* ---- what the user has switched off: see data/features.js ---- */
+
+body[data-off~="upscale"] [data-tab="upscale"],
+body[data-off~="upscale"] [data-action="upscale"],
+body[data-off~="upscale"] #autoUpscaleSettings,
+body[data-off~="detail"] [data-tab="detail"],
+body[data-off~="detail"] [data-action="detail"],
+body[data-off~="detail"] #autoDetailSettings,
+body[data-off~="inpaint"] [data-tab="inpaint"],
+body[data-off~="inpaint"] [data-action="inpaint"],
+body[data-off~="caption"] [data-tab="caption"],
+body[data-off~="caption"] [data-action="caption"],
+body[data-off~="file"] [data-tab="file"],
+body[data-off~="lists"] [data-tab="lists"],
+body[data-off~="library"] [data-tab="library"],
+body[data-off~="lora"] [data-tab="lora"],
+body[data-off~="lora"] #loraCheck,
+body[data-off~="loras"] #loras,
+body[data-off~="turboBlock"] #turboBlock,
+body[data-off~="controlBlock"] #controlBlock,
+body[data-off~="controlBlock"] [data-action="control"],
+body[data-off~="autoDetailBlock"] #autoDetailBlock,
+body[data-off~="autoUpscaleBlock"] #autoUpscaleBlock,
+body[data-off~="gridBlock"] #gridBlock {
+    display: none !important;
+}
+
+/* The settings window */
+.settings-dialog {
+    width: min(560px, 94vw);
+    max-height: 90vh;
+    padding: 0;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    color: inherit;
+}
+
+.settings-dialog::backdrop {
+    background: rgb(0 0 0 / 0.6);
+}
+
+.settings-dialog header {
+    align-items: center;
+    background: var(--panel);
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    padding: 10px 14px;
+    position: sticky;
+    top: 0;
+    z-index: 1;
+}
+
+.settings-dialog h2 {
+    font-size: 16px;
+    margin: 0;
+}
+
+.settings-body {
+    padding: 14px;
+}
+
+/* The settings page */
+#tabSettings fieldset {
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    margin: 0 0 12px;
+    padding: 8px 12px 12px;
+}
+
+#tabSettings legend {
+    color: var(--quiet);
+    padding: 0 6px;
+}
+
+
+/* The files the studio needs, and the notice that they are missing */
+.notice {
+    align-items: center;
+    background: var(--well);
+    border-left: 3px solid var(--yellow);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+    padding: 8px 12px;
+}
+
+.notice span {
+    flex: 1 1 200px;
+}
+
+.component {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    padding: 6px 0;
+}
+
+.component + .component {
+    border-top: 1px solid var(--line);
+}
+
+.component-name {
+    flex: 1 1 220px;
+}
+
+.component.present .component-state {
+    color: var(--blue);
+}
+
+.component.missing .component-state,
+.component.error .component-state {
+    color: var(--yellow);
+}

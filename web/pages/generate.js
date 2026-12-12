@@ -1,0 +1,345 @@
+// The generation tab: the prompt, the model and the blocks around a new picture.
+
+import { ControlNetBlock, controlOf } from '../blocks/control-net.js';
+import { EndlessLoop } from '../blocks/endless.js';
+import { initPresets } from '../blocks/presets.js';
+import { VariantsGrid } from '../blocks/variants-grid.js';
+import { $, fill } from '../core/dom.js';
+import { DEFAULTS, knownSettings } from '../core/settings.js';
+import { toggleWord } from '../data/prompt.js';
+import { expandSettings } from '../data/templates.js';
+import { LoraPicker } from '../lora/picker.js';
+import { turboFiles, TurboPicker } from '../lora/turbo.js';
+import { GenerationPipeline } from '../pipelines/generation.js';
+import { CUSTOM_RATIO, followsControl, imageSize, RATIOS, upscaledSize } from '../pipelines/size.js';
+import { detailerOf, detailTargets, styled } from './detail.js';
+import { Page } from './page.js';
+import { runOf } from './run.js';
+import { upscalerOf } from './upscale.js';
+import { t } from '../i18n/index.js';
+
+export function generationParams(values) {
+    const size = imageSize(values);
+    const [width, height] = size;
+    return {
+        run: runOf(values),
+        size,
+        control: controlOf(values),
+        detail: values.autoDetail && values.finder ? {
+            ...detailerOf(values),
+            // The text of the places, where they have one apart from the picture's
+            text: values.detailStyle?.trim() ? styled(values, values.prompt) : '',
+        } : null,
+        upscale: values.autoUpscale ? upscalerOf(values, upscaledSize({ width, height }, values.upscaleFactor)) : null,
+    };
+}
+
+export class GeneratePage extends Page {
+    label = t('gen.run');
+    counted = true;
+    #loraPicker = null;
+    #turboPicker = null;
+    // The LoRA files of ComfyUI, which a Turbo LoRA must be one of
+    #loraFiles = [];
+    #models = [];
+
+    constructor(studio) {
+        super(studio, 'generate', 'tabGenerate');
+        this.control = new ControlNetBlock(studio);
+        this.grid = new VariantsGrid(studio, this);
+        this.endless = new EndlessLoop(studio, this);
+    }
+
+    setup(capabilities) {
+        const { models, loraFiles, samplers, schedulers } = capabilities;
+        const { fields, values } = this.studio;
+        this.control.setup(capabilities);
+        if (!loraFiles.includes(values.turboLora)) values.turboLora = turboFiles(loraFiles)[0] ?? '';
+        this.#loraFiles = loraFiles;
+        this.#models = models;
+        this.showModels();
+        fill(fields.sampler, samplers, values.sampler);
+        fill(fields.scheduler, schedulers, values.scheduler);
+        fill(fields.ratio, RATIOS, values.ratio);
+        fields.ratio.add(new Option(t('ratio.custom'), CUSTOM_RATIO));
+    }
+
+    mount() {
+        const { studio } = this;
+        const { fields } = studio;
+        this.control.mount();
+        this.grid.mount();
+        $('autoDetailSettings').addEventListener('click', () => studio.showTab('detail'));
+        $('autoUpscaleSettings').addEventListener('click', () => studio.showTab('upscale'));
+        // The preset must be swapped in before the step fields are read
+        fields.turbo.addEventListener('change', () => {
+            this.values.turbo = fields.turbo.checked;
+            studio.form.showPreset();
+            studio.save();
+        });
+        $('loraCheckStart').addEventListener('click', () => {
+            studio.save();
+            studio.showTab('lora');
+        });
+    }
+
+    // After the lists of models and LoRAs, which a preset chooses from
+    mountPresets() {
+        const { studio } = this;
+        initPresets({
+            select: $('presetSelect'),
+            save: $('presetSave'),
+            remove: $('presetRemove'),
+            row: $('presetRow'),
+            naming: $('presetNaming'),
+            nameField: $('presetName'),
+            confirmName: $('presetConfirm'),
+            cancelName: $('presetCancel'),
+            current: () => ({ ...this.values, ...studio.settings.preset(), turboStrength: studio.settings.turboPreset().turboStrength }),
+            apply: (values) => {
+                this.apply(values);
+                studio.status(t('preset.applied'));
+            },
+            onError: (text) => studio.status(text),
+        });
+    }
+
+    // The pickers of LoRAs, once it is known whether Lora Manager answers
+    // The list is read anew, and what the studio has chosen takes what changed
+    async reloadLoras() {
+        const { studio, values } = this;
+        await studio.lora.refresh();
+        for (const kept of values.loras) {
+            const entry = studio.lora.entryOf(kept.name);
+            if (entry) Object.assign(kept, { words: entry.words, preview: entry.preview, nsfwLevel: entry.nsfwLevel });
+        }
+        studio.settings.store();
+        this.lorasChanged();
+    }
+
+    async startLoras() {
+        const { studio, values } = this;
+        const { fields, lora } = studio;
+        this.#turboPicker = new TurboPicker($('turboBlock'), lora, {
+            files: this.#loraFiles,
+            selected: values.turboLora,
+            onSelect: (file) => {
+                values.turboLora = file;
+                studio.form.showPreset();
+                studio.save();
+            },
+        });
+        await this.#turboPicker.render();
+        if (!lora.available) {
+            fields.lorasOn.disabled = true;
+            $('loraStatus').textContent = t('gen.noLoras');
+            return;
+        }
+        $('loraCheck').hidden = false;
+        // Entries kept from before get the preview the file has now
+        for (const kept of values.loras) Object.assign(kept, lora.previewOf(kept.name));
+        document.body.classList.toggle('blur-adult', values.blurPreviews);
+        this.#loraPicker = new LoraPicker($('loras'), lora, {
+            loras: values.loras,
+            blur: values.blurPreviews,
+            filter: values.pickerFilter,
+            onFilter: () => studio.settings.store(),
+            onBlur: (on) => this.setBlur(on),
+            onWord: (word) => {
+                fields.prompt.value = toggleWord(fields.prompt.value, word);
+                studio.save();
+            },
+            getPrompt: () => fields.prompt.value,
+            onChange: () => {
+                studio.settings.store();
+                this.#showLoraCount();
+            },
+        });
+        fields.prompt.addEventListener('input', this.#loraPicker.markWords);
+        $('loraStatus').remove();
+        // After the LoRAs themselves, which are what the block is opened for
+        $('loras').append($('loraCheck'));
+        this.#showLoraCount();
+    }
+
+    // The models to choose from: those named for Anima, or all of them if the user wants
+    showModels() {
+        const { fields, values } = this.studio;
+        const named = this.#models.filter((name) => /anima/i.test(name));
+        fill(fields.model, values.allModels || !named.length ? this.#models : named, values.model);
+    }
+
+    setBlur(on) {
+        this.values.blurPreviews = on;
+        document.body.classList.toggle('blur-adult', on);
+        this.studio.settings.store();
+        if (this.#loraPicker) this.#loraPicker.blur.checked = on;
+        this.studio.fields.blurPreviews.checked = on;
+    }
+
+    // The LoRAs of the generation were changed from another page
+    lorasChanged() {
+        this.#loraPicker?.render();
+        this.#showLoraCount();
+    }
+
+    // Adds a LoRA to the generation or takes it out
+    toggleLora(name, done) {
+        const { studio, values } = this;
+        const at = values.loras.findIndex((lora) => lora.name === name);
+        if (at >= 0) {
+            values.loras.splice(at, 1);
+        } else {
+            const { title, folder, ...entry } = studio.lora.entryOf(name);
+            values.loras.push(entry);
+            values.lorasOn = true;
+            studio.fields.lorasOn.checked = true;
+        }
+        studio.settings.store();
+        this.lorasChanged();
+        done();
+    }
+
+    // So that a collapsed block still tells how many LoRAs are applied
+    #showLoraCount() {
+        const count = this.values.loras.filter((lora) => lora.active).length;
+        $('loraCount').textContent = count ? t('gen.enabledCount', { count }) : '';
+        this.grid.fillParams();
+    }
+
+    markWords() {
+        this.#loraPicker?.markWords();
+    }
+
+    // Takes a LoRA seen in the lab into the studio, with the weight it was seen at
+    useLora(lora, weight) {
+        const { loras } = this.values;
+        const entry = { ...structuredClone(lora), strength: weight, clipStrength: weight, active: true };
+        const at = loras.findIndex((each) => each.name === lora.name);
+        if (at >= 0) loras[at] = entry;
+        else loras.push(entry);
+        this.values.lorasOn = true;
+        this.studio.fields.lorasOn.checked = true;
+        this.studio.settings.store();
+        this.#loraPicker?.render();
+        this.#showLoraCount();
+    }
+
+    refresh() {
+        const { values } = this;
+        const { fields } = this.studio;
+        this.grid.fillParams();
+        this.control.refresh();
+        const matching = followsControl(values);
+        fields.ratio.disabled = matching;
+        const custom = values.ratio === CUSTOM_RATIO && !matching;
+        $('customSize').hidden = !custom;
+        $('megapixelsField').hidden = custom;
+        this.#showNotes();
+        const [width, height] = imageSize(values);
+        $('size').textContent = `${width} × ${height}`;
+        $('autoUpscaleSize').textContent = `${width} × ${height} → ${upscaledSize({ width, height }, values.upscaleFactor).join(' × ')}`;
+    }
+
+    // What the closed blocks hold
+    #showNotes() {
+        const { values } = this;
+        const { steps, cfg } = this.studio.settings.preset();
+        const model = values.model.replace(/\.safetensors$/, '');
+        $('generationNote').textContent = t('gen.summary', { model: model || '—', steps, cfg });
+        $('controlNote').textContent = values.controlImage ? '' : t('control.noSample');
+        const targets = [values.detailFace && t('detail.face'), values.detailHand && t('detail.hand'), values.detailOwn.trim()].filter(Boolean);
+        $('detailNote').textContent = targets.length ? t('gen.detailSummary', { targets: targets.join(', '), strength: values.detailDenoise }) : t('detail.noTargets');
+    }
+
+    // Puts values into the settings and the page; what is not given stays as it is
+    apply({ loras, steps, cfg, turboStrength, turboLora, source, grid, template, ...plain }) {
+        const { studio, values } = this;
+        Object.assign(values, knownSettings(plain, DEFAULTS));
+        // A size the fields can hold
+        for (const name of ['width', 'height']) values[name] = Math.round(values[name] / 8) * 8;
+        if (loras) {
+            values.loras.splice(0, values.loras.length, ...structuredClone(loras));
+            if (loras.length && plain.lorasOn === undefined) values.lorasOn = true;
+        }
+        if (turboLora !== undefined) {
+            if (this.#loraFiles.includes(turboLora)) values.turboLora = turboLora;
+            else if (values.turbo) values.turbo = false;
+        }
+        const run = Object.fromEntries(Object.entries({ steps, cfg }).filter(([, value]) => value !== undefined));
+        if (values.turbo) {
+            const preset = studio.settings.turboPreset();
+            values.turboPresets[values.turboLora] = { ...preset, ...run, ...(turboStrength !== undefined && { turboStrength }) };
+        } else {
+            values.full = { ...values.full, ...run };
+        }
+        studio.form.write();
+        studio.save();
+        this.#loraPicker?.render();
+        this.control.input?.show();
+        this.#turboPicker?.select(values.turboLora);
+        this.#showLoraCount();
+    }
+
+    // Takes what a picture was made with. The seed is fixed too, so that the next run repeats it
+    applySnapshot(snapshot) {
+        this.apply({
+            // Pictures made before these blocks have no setting for them
+            // ...and older ones with ControlNet gave the model the picture as it was
+            controlOn: false, autoDetail: false, autoUpscale: false, controlPrepare: 'none', controlCut: 0, controlBlur: 0,
+            controlDepthSize: 1008, controlDepthNorm: 'min_max',
+            ...snapshot,
+            ...(snapshot.seed !== undefined && { randomSeed: false }),
+        });
+        this.studio.status(t('gen.settingsTaken'));
+    }
+
+    // Why a generation cannot start, null if it can
+    problem() {
+        const { values } = this;
+        return (values.autoDetail && !detailTargets(values) && t('gen.autoDetailEmpty'))
+            || (values.controlOn && !values.controlImage && t('gen.controlNoImage'))
+            || this.studio.templateProblem(values.prompt, values.negative, values.autoDetail && values.detailStyle,
+                values.autoUpscale && values.upscalePrompt);
+    }
+
+    // The pipeline and snapshot of one generation, null if the control image could not be
+    // made. `variant` is the cell of a grid this run fills
+    async generation(seed, variant) {
+        const { studio, values } = this;
+        let controlFile;
+        try {
+            controlFile = await this.control.file();
+        } catch (error) {
+            studio.status(t('control.prepareFailed', { error: error.message }));
+            return null;
+        }
+        const filled = expandSettings(values, studio.lists, seed);
+        const used = studio.runValues(filled, { seed, ...variant?.patch, controlFile });
+        return {
+            pipeline: new GenerationPipeline(generationParams(used)),
+            snapshot: { ...studio.snapshot(seed, filled), ...variant?.patch, ...(variant && { grid: variant.grid }) },
+        };
+    }
+
+    async run() {
+        const { studio, values } = this;
+        const problem = this.problem();
+        if (problem) {
+            studio.status(problem);
+            return;
+        }
+        if (values.gridOn) {
+            await this.grid.queue();
+            return;
+        }
+        const base = values.seed;
+        const runs = studio.form.runCount();
+        const calledOff = studio.runs.series();
+        for (let run = 0; run < runs; run++) {
+            const made = await this.generation(studio.nextSeed(base + run));
+            if (!made || !await studio.runs.sendUnless(calledOff, made.pipeline, made.snapshot)) return;
+            studio.status(t('queue.queued'));
+        }
+    }
+}

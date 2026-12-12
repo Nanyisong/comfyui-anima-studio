@@ -1,0 +1,107 @@
+// What the page is told about its runs: progress, results and trouble.
+
+import { $ } from '../core/dom.js';
+import { announce } from '../core/notify.js';
+import { SAVE_NODE } from '../pipelines/pipeline.js';
+import { imageUrl } from '../comfy/api.js';
+import { t } from '../i18n/index.js';
+
+export class RunReports {
+    constructor(studio) {
+        this.studio = studio;
+    }
+
+    status(text) {
+        this.studio.status(text);
+    }
+
+    queueChanged() {
+        this.studio.queue?.refresh();
+    }
+
+    progress(run, id, stage, data) {
+        if (!data) {
+            this.studio.queue?.progress(id, stage);
+            return;
+        }
+        $('progress').hidden = false;
+        $('progress').max = data.max;
+        $('progress').value = data.value;
+        this.studio.queue?.progress(id, stage, data.value / data.max);
+        this.studio.status(`${run.stages?.names[stage] ?? t('nav.generation')}: ${data.value} / ${data.max}`);
+    }
+
+    // Gives a finished run to the page it belongs to
+    result({ kind, stages, owner, ...snapshot }, history, id) {
+        const { outputs } = history;
+        $('progress').hidden = true;
+        // A search for places brings their bounds and a tinted picture, nothing for the history
+        const places = outputs.spots?.spots?.[0];
+        if (places) {
+            this.studio.page('detail').found(snapshot.find, places, imageUrl(outputs.overlay.images[0]));
+            return;
+        }
+        // A run that describes a picture brings a text instead of pictures
+        const text = outputs.caption?.text?.[0];
+        if (text !== undefined) this.studio.page('caption').result(text);
+        if (snapshot.lab) this.studio.page('lora').result(snapshot.lab, history);
+        else if (snapshot.check) this.studio.page('lists').result(snapshot.check, history);
+        else this.#picture(snapshot, history, id);
+    }
+
+    // A picture of the gallery has arrived
+    #picture(snapshot, { outputs, status }, id) {
+        const generate = this.studio.page('generate');
+        // After the page has taken the result in, below
+        queueMicrotask(() => generate.endless.ended(id, status.status_str === 'success'));
+        const [image] = outputs[SAVE_NODE]?.images ?? [];
+        if (image) {
+            const name = [image.subfolder, image.filename].filter(Boolean).join('/');
+            this.studio.gallery.refresh(name);
+            this.studio.stage.result();
+            if (snapshot.grid) generate.grid.arrived(snapshot.grid, { name, url: imageUrl(image), settings: snapshot, favorite: false });
+        }
+        if (status.status_str === 'success') {
+            const found = outputs.detail?.found?.[0];
+            this.studio.status(found === undefined ? t('reports.done')
+                : found ? t('reports.detailed', { count: found })
+                    : t('reports.noSpots'));
+        } else {
+            const error = status.messages.find(([type]) => type === 'execution_error');
+            this.studio.status(error ? t('common.error', { message: error[1].exception_message }) : t('reports.stopped'));
+        }
+    }
+
+    // A run ComfyUI no longer knows
+    lost(id) {
+        this.studio.page('generate').endless.ended(id, false);
+        this.studio.status(t('reports.lost'));
+    }
+
+    // The last of the runs of the page is over: told, unless somebody stopped it
+    idle(type) {
+        if (this.studio.values.notify && !this.studio.page('generate').endless.on && type !== 'execution_interrupted') {
+            announce(type === 'execution_error' ? t('reports.failed') : t('reports.queueDone'));
+        }
+    }
+
+    // Takes one run back: out of the queue, or stopped if it is being drawn
+    async cancel({ id, active }) {
+        if (active) {
+            // It stays pending until ComfyUI reports the stop
+            await this.studio.api.interrupt(id);
+        } else {
+            this.studio.page('generate').endless.ended(id, false);
+            await this.studio.runs.takeBack([id]);
+        }
+        this.studio.queue.refresh();
+    }
+
+    // Only the runs of this page; generations started elsewhere keep going
+    async stop() {
+        this.studio.page('generate').endless.stop();
+        await this.studio.runs.stopAll();
+        $('progress').hidden = true;
+        this.studio.status(t('reports.stopped'));
+    }
+}

@@ -1,0 +1,181 @@
+// What the page remembers between visits, and what it starts with.
+
+import { CHECK_PROMPT } from '../data/check.js';
+import { merged } from '../data/merge.js';
+
+const STORAGE_KEY = 'anima_studio';
+const TAB_KEY = 'anima_studio_tab';
+// The ControlNet weights made for Anima Base 1.0
+const CONTROL_MODEL = 'anima-lllite-any-test-like-v2.safetensors';
+
+export const DEFAULTS = {
+    tab: 'generate',
+    barHidden: false,
+    // The language of the interface; empty is the one of the browser
+    language: '',
+    // The pages and blocks the user has switched off (data/features.js)
+    off: [],
+    // The columns the user has made wider or narrower, in pixels
+    widths: {},
+    // Previews of LoRAs for adults are blurred
+    blurPreviews: true,
+    // What the searches of LoRAs were left at: the library, the comparing, the generation
+    shelf: { query: '', base: '', folder: '*', tag: '', sort: 'title', favorite: false },
+    labFilter: { query: '', folder: '*' },
+    pickerFilter: { query: '', anima: true },
+    // Blocks the user has opened or closed, and whether the queue is out
+    shown: {},
+    queueShown: false,
+    notify: false,
+
+    // Generation
+    prompt: 'masterpiece, best quality, score_7, ',
+    negative: 'worst quality, low quality, score_1, score_2, score_3, artist name, blurry, jpeg artifacts, lowres',
+    model: 'anima-aesthetic-v1.1.safetensors',
+    // Files of the loaders; empty is the one the studio names itself (pipeline.js)
+    clipModel: '',
+    vaeModel: '',
+    // The list of models is cut to the names with Anima in them unless this is on
+    allModels: false,
+    sampler: 'euler_ancestral',
+    scheduler: 'simple',
+    ratio: '2:3',
+    megapixels: 1,
+    width: 1024,
+    height: 1024,
+    seed: 0,
+    randomSeed: true,
+    runs: 1,
+    loras: [],
+    lorasOn: true,
+    // Steps and CFG are remembered without Turbo and for each Turbo LoRA
+    full: { steps: 25, cfg: 4 },
+    turbo: false,
+    turboLora: '',
+    turboPresets: {},
+    autoDetail: false,
+    autoUpscale: false,
+
+    // ControlNet
+    controlOn: false,
+    controlImage: null,
+    controlMatch: true,
+    controlModel: CONTROL_MODEL,
+    controlStrength: 0.85,
+    controlStart: 0,
+    controlEnd: 1,
+    controlPrepare: 'gray',
+    controlLow: 0.05,
+    controlHigh: 0.12,
+    controlCut: 0,
+    controlBlur: 0,
+    controlDepthSize: 1008,
+    controlDepthNorm: 'min_max',
+
+    // The variants of the last grid and the pictures that have arrived
+    gridOn: false,
+    gridParam: 'cfg',
+    gridValues: '',
+    grid: null,
+
+    // The tabs that rework a picture keep counts of their own
+    upscaleImage: null,
+    upscaleFactor: 2,
+    upscaleModel: '',
+    upscaleRedraw: true,
+    upscaleDenoise: 0.3,
+    upscalePrompt: '',
+    upscaleStepsOn: false,
+    upscaleSteps: 10,
+    upscaleRuns: 1,
+
+    detailImage: null,
+    detailFound: null,
+    detailStyle: '',
+    detailFace: true,
+    detailHand: false,
+    detailOwn: '',
+    detailDenoise: 0.4,
+    detailThreshold: 0.5,
+    detailPrompt: '',
+    detailStepsOn: false,
+    detailSteps: 10,
+    detailRuns: 1,
+
+    inpaintImage: null,
+    inpaintStrokes: [],
+    inpaintPrompt: '',
+    inpaintDenoise: 0.75,
+    inpaintContext: 2,
+    inpaintBrush: 60,
+    inpaintAlpha: 1,
+    inpaintSoft: 0,
+    inpaintGuide: true,
+    inpaintMode: 'mask',
+    inpaintColor: '#d03040',
+    inpaintRuns: 1,
+
+    captionImage: null,
+    captionMode: 'tags',
+    captionThreshold: 0.35,
+    captionResult: '',
+
+    // Checking a list
+    checkPrompt: CHECK_PROMPT,
+    checkPrompts: {},
+    checkSize: 12,
+    checkFrom: 1,
+    check: null,
+
+    // The LoRA lab
+    lab: {
+        picked: [], own: {}, prompts: '', negative: '', weights: '', words: true, baseline: true,
+        seed: '', steps: '', cfg: '', ratio: '2:3', megapixels: '0.6', result: null,
+    },
+};
+
+const kindOf = (value) => (value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value);
+
+// The values whose name the page knows and whose kind is the one it expects: what is read
+// from a picture file may hold anything
+export function knownSettings(values, defaults) {
+    return Object.fromEntries(Object.entries(values).filter(([name, value]) => {
+        if (!Object.hasOwn(defaults, name)) return false;
+        const [expected, given] = [kindOf(defaults[name]), kindOf(value)];
+        // Pictures and the like start empty
+        if (expected === 'null') return given === 'null' || given === 'object';
+        return given === expected && (given !== 'number' || Number.isFinite(value));
+    }));
+}
+
+const copy = (value) => JSON.parse(JSON.stringify(value));
+
+export class Settings {
+    // What this tab had when it last wrote, to tell its own changes from those of others
+    #base;
+
+    constructor() {
+        // The settings themselves; the object stays the same for the life of the page
+        this.values = { ...structuredClone(DEFAULTS), ...JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') };
+        // The page a tab shows is its own: a reload does not take it to where another one is
+        this.values.tab = sessionStorage.getItem(TAB_KEY) ?? this.values.tab;
+        this.#base = copy(this.values);
+    }
+
+    store() {
+        const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null');
+        const mine = copy(this.values);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(stored ? merged(this.#base, mine, stored) : mine));
+        sessionStorage.setItem(TAB_KEY, mine.tab);
+        this.#base = mine;
+    }
+
+    turboPreset() {
+        return (this.values.turboPresets[this.values.turboLora] ??= { steps: 10, cfg: 1, turboStrength: 1 });
+    }
+
+    // Steps and CFG of the next run
+    preset() {
+        return this.values.turbo && this.values.turboLora !== '' ? this.turboPreset() : this.values.full;
+    }
+}

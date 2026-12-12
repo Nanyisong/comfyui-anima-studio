@@ -1,0 +1,106 @@
+# Anima Studio
+
+A control page for [ComfyUI](https://github.com/comfyanonymous/ComfyUI) built for the Anima
+models: prompts with lists and templates, a LoRA library, a detailer, inpaint, upscale and
+more, on one page at `http://127.0.0.1:8188/anima-studio`. It queues graphs through the
+ComfyUI API, so no ComfyUI tab has to be open.
+
+Languages: English and Russian ([README по-русски](README.ru.md)). A language is added with one
+file, see [docs/development.md](docs/development.md).
+
+## Install
+
+Put the folder into `ComfyUI/custom_nodes` (or install it from ComfyUI Manager when it is
+listed there), install the one dependency with the Python of ComfyUI and restart ComfyUI:
+
+```
+<ComfyUI>/.venv/Scripts/python -m pip install -r requirements.txt
+```
+
+(`onnxruntime` is needed only for booru tags; everything else works without it.)
+
+Open `/anima-studio`. If the Anima files are not there yet, the page says so and offers to
+download them: the model, the text encoder and the VAE from the
+[official repository](https://huggingface.co/circlestone-labs/Anima), about 5.6 GB together,
+into the folders of ComfyUI. The same list is under **Settings → Components**.
+
+## Pages
+
+The bar on the left has sections; a name unfolds its pages.
+
+- **Generation**: prompt, size, seed, model, Turbo, presets, ControlNet, a grid of variants of
+  one setting. The detailer and upscale can run after every picture, and *Repeat* keeps
+  generating.
+- **Detailer**: finds faces, hands or anything named and redraws each place in a large size.
+- **Inpaint**: redraws what is painted over; a colour sketch can be painted and redrawn.
+- **Upscale**: enlarges a picture and redraws its details in tiled VAE passes.
+- **Describe**: a prompt from a picture: booru tags or sentences.
+- **From file**: reads the prompt and settings from a picture made by this page, ComfyUI,
+  A1111/Forge, NovelAI, InvokeAI, SwarmUI or Fooocus.
+- **Lists**: lists for prompt templates, and the check of a list.
+- **Library** and **Compare**: your LoRAs with cards, downloads from Civitai, order, and
+  comparing LoRAs by weights and prompts.
+- **Settings**: language, blur of previews for adults, the sound, the Civitai key, the files of
+  the loaders, the components, and switches for the pages and blocks you do not use.
+
+The edges of the columns can be dragged; a double press gives the width back. Several tabs of
+the studio share the settings. Ctrl+Enter starts the open page.
+
+## What each feature needs
+
+Only ComfyUI and the Anima files are required. A page or block that misses something says so.
+
+| Feature | Needs |
+| --- | --- |
+| ControlNet | ComfyUI-Anima-LLLite nodes and Anima LLLite weights |
+| VACE ControlNet (experimental) | ComfyUI-Advanced-ControlNet with Anima VACE support (PineCookie's `fix/anima-vace-hardening` branch) and VACE weights, such as `TaihoC/Anima-ControlNet-VACE-Depth` or `khanghy1000/Anima-ControlNet-VACE-Canny` (the Canny weights are non-commercial) |
+| Depth maps | Depth Anything 3 in `models/geometry_estimation` |
+| Detailer | `sam3.1_multiplex_fp16.safetensors` from `Comfy-Org/sam3.1` in `models/checkpoints` |
+| Guided inpaint | `anima-lllite-inpainting-v2.safetensors` from `kohya-ss/Anima-LLLite` and the LLLite nodes |
+| Upscale model (optional) | any model in `models/upscale_models` |
+| Booru tags and tag completion | `onnxruntime` and a WD tagger folder in `models/taggers` with `model.onnx` and `selected_tags.csv`, such as `SmilingWolf/wd-eva02-large-tagger-v3` |
+| Descriptions in sentences | a Qwen3-VL text encoder |
+
+## LoRAs
+
+LoRAs are listed by the studio itself from the folders ComfyUI knows. Titles, trigger words,
+strengths and previews are read from `name.metadata.json` and the picture beside each file, as
+Lora Manager writes them. Lora Manager is not needed; if it stays installed, change a LoRA in
+one of the two, not in both.
+
+A card shows what is known of a LoRA and changes it, and gives the examples from Civitai and
+the studio's own pictures made with it. You can download by links (the versions are chosen,
+every file is checked against its SHA256), fetch details by hash, find newer versions and
+duplicates. Deleted LoRAs wait in `_anima_trash` and can be brought back. Nothing is asked of
+Civitai until a button is pressed. The Civitai key is kept in `anima-studio-civitai.json` in
+the ComfyUI user folder and is sent to Civitai only.
+
+## Prompt templates
+
+`{list name}` in a prompt becomes a random line of that list, `{red|blue}` one of the variants
+written in place, `{{naruto|bleach}}` a line of one of those lists. Lines starting with `#` are
+not picked. The picks follow the seed, so a picture can be made again. The starter lists
+(characters of grown-ups only, artists, styles and so on) take their tags from
+[Laxhar/noob-wiki](https://huggingface.co/datasets/Laxhar/noob-wiki) (Apache-2.0).
+
+## Where things are kept
+
+| What | Where |
+| --- | --- |
+| Finished pictures, with their settings inside | `output/AnimaStudio*.png` |
+| Deleted pictures | `output/_anima_trash` |
+| Pictures given to the page | `input/anima-studio` |
+| Presets, lists, favorites | `anima-studio-*.json` in the ComfyUI user folder |
+| The rest of what the page remembers | the browser's local storage |
+
+## Safety
+
+The studio adds routes to ComfyUI that read and write files (deleting pictures and LoRAs,
+downloading models). ComfyUI has no login. **Do not open ComfyUI to the network or the
+internet** unless it is behind something that does: anyone who can reach it can use these
+routes.
+
+## Licence
+
+The code is under [GPL-3.0](LICENSE). The Anima models have their own, non-commercial licence;
+read it in their repository before using the pictures commercially.
