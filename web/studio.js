@@ -1,7 +1,7 @@
 // The studio: what the pages share and how they are put together.
 
 import { mountGallery, mountQueue } from './blocks/panels.js';
-import { PictureMenu } from './blocks/picture-menu.js';
+import { PictureViewer } from './blocks/picture-viewer.js';
 import { RunReports } from './blocks/reports.js';
 import { initStage } from './blocks/stage.js';
 import { Components } from './blocks/components.js';
@@ -18,7 +18,7 @@ import { SettingsForm } from './core/form.js';
 import { allowNotices } from './core/notify.js';
 import { Settings } from './core/settings.js';
 import { snapshotOf } from './data/snapshot.js';
-import { missingLists } from './data/templates.js';
+import { expandSettings, missingLists } from './data/templates.js';
 import { LoraCatalog } from './lora/catalog.js';
 import { cleanOff, pageIfOff, silence } from './data/features.js';
 import { CaptionPage } from './pages/caption.js';
@@ -32,6 +32,9 @@ import { LoraPage } from './pages/lora.js';
 import { SettingsPage } from './pages/settings.js';
 import { UpscalePage } from './pages/upscale.js';
 import { t } from './i18n/index.js';
+
+// What the templates have dealt, kept over a reload
+const DECKS = 'anima_studio_decks';
 
 const SESSION_KEY = 'anima_studio';
 
@@ -60,7 +63,7 @@ export class Studio {
         this.components = new Components(this);
         this.preferences = new SettingsPage(this);
         this.gallery = null;
-        this.menu = null;
+        this.viewer = null;
         this.pages = [
             new GeneratePage(this), new UpscalePage(this), new DetailPage(this), new InpaintPage(this),
             new CaptionPage(this), new FilePage(this), new ListsPage(this), new LibraryPage(this), new LoraPage(this),
@@ -107,6 +110,16 @@ export class Studio {
         const seed = this.randomSeed();
         this.setSeed(seed);
         return seed;
+    }
+
+    // The settings of one run with its templates filled in. A fixed seed always picks the
+    // same; with a random one the picks are dealt like cards, so that none comes in a streak
+    fill(seed) {
+        if (!this.fields.randomSeed.checked) return expandSettings(this.values, this.lists, seed);
+        const decks = JSON.parse(localStorage.getItem(DECKS)) ?? {};
+        const filled = expandSettings(this.values, this.lists, seed, decks);
+        localStorage.setItem(DECKS, JSON.stringify(decks));
+        return filled;
     }
 
     // The LoRAs of a run, each with the file ComfyUI loads for its name
@@ -212,7 +225,7 @@ export class Studio {
         this.preferences.setup(this.capabilities);
         this.applyFeatures();
         this.save();
-        this.menu = new PictureMenu(this);
+        this.viewer = new PictureViewer(this);
         for (const page of this.pages) page.mount();
         this.preferences.mount();
         mountQueue(this);

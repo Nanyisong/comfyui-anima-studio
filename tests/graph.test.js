@@ -580,3 +580,37 @@ test('loads the text encoder and the VAE the settings name, or the ones of Anima
     assert.deepEqual(loaders({ clipModel: '', vaeModel: '' }), ['qwen_3_06b_base.safetensors', 'qwen_image_vae.safetensors']);
     assert.deepEqual(loaders({ clipModel: 'mine.safetensors', vaeModel: 'my-vae.safetensors' }), ['mine.safetensors', 'my-vae.safetensors']);
 });
+
+test('deals every variant once before any of them comes again', () => {
+    const deck = {};
+    const got = Array.from({ length: 30 }, (_, seed) => expander({}, seed, deck)('{a|b|c}'));
+    for (let at = 0; at < 30; at += 3) assert.deepEqual(got.slice(at, at + 3).sort(), ['a', 'b', 'c']);
+    // Not twice in a row where one deck ends and the next begins
+    got.forEach((pick, index) => assert.notEqual(pick, got[index - 1]));
+});
+
+test('deals the lines of a list, two different ones for a list named twice', () => {
+    const deck = {};
+    const lists = { name: 'one\ntwo\nthree\nfour' };
+    const runs = [1, 2].map((seed) => expander(lists, seed, deck)('{name} {name}').split(' '));
+    assert.equal(new Set(runs.flat()).size, 4);
+});
+
+test('keeps a deck for each prompt field', () => {
+    const decks = {};
+    const settings = { prompt: '{a|b}', upscalePrompt: '{a|b}' };
+    const [first, second] = [1, 2].map((seed) => expandSettings(settings, {}, seed, decks));
+    assert.notEqual(first.prompt, second.prompt);
+    assert.notEqual(first.upscalePrompt, second.upscalePrompt);
+});
+
+test('picks without a deck as it always did for a seed', () => {
+    const once = expander({}, 7)('{a|b|c} {d|e|f}');
+    assert.equal(expander({}, 7)('{a|b|c} {d|e|f}'), once);
+});
+
+test('leaves a choice between ten or more to chance', () => {
+    const deck = {};
+    expander({ ten: Array.from({ length: 10 }, (_, index) => `v${index}`).join('\n') }, 1, deck)('{ten} {a|b|c}');
+    assert.deepEqual(Object.keys(deck), ['a|b|c']);
+});

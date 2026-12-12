@@ -49,6 +49,7 @@ export async function discover(api) {
         tagger,
         describer,
         hasStudioNode,
+        hasLllite: await has('AnimaLLLiteApply_sdscripts', 'lllite_name'),
         finder,
         depthModel: depthModels.find((name) => /mono/i.test(name)) ?? depthModels[0] ?? '',
         upscaleModels: await offered('UpscaleModelLoader', 'model_name'),

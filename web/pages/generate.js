@@ -7,9 +7,9 @@ import { VariantsGrid } from '../blocks/variants-grid.js';
 import { $, fill } from '../core/dom.js';
 import { DEFAULTS, knownSettings } from '../core/settings.js';
 import { toggleWord } from '../data/prompt.js';
-import { expandSettings } from '../data/templates.js';
 import { LoraPicker } from '../lora/picker.js';
 import { turboFiles, TurboPicker } from '../lora/turbo.js';
+import { expandSettings } from '../data/templates.js';
 import { GenerationPipeline } from '../pipelines/generation.js';
 import { CUSTOM_RATIO, followsControl, imageSize, RATIOS, upscaledSize } from '../pipelines/size.js';
 import { detailerOf, detailTargets, styled } from './detail.js';
@@ -314,7 +314,8 @@ export class GeneratePage extends Page {
             studio.status(t('control.prepareFailed', { error: error.message }));
             return null;
         }
-        const filled = expandSettings(values, studio.lists, seed);
+        // The cells of a grid differ in what is varied only, so they are not dealt from the deck
+        const filled = variant ? expandSettings(values, studio.lists, seed) : studio.fill(seed);
         const used = studio.runValues(filled, { seed, ...variant?.patch, controlFile });
         return {
             pipeline: new GenerationPipeline(generationParams(used)),

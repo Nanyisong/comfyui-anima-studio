@@ -1,5 +1,5 @@
-// The files the studio cannot work without: what is found, what is missing, and a button
-// to download them. A notice at the top of the generating pages offers it at first use.
+// The files of models the studio uses: what is found, what is missing, and a button to
+// download each. A notice at the top of the generating pages offers it at first use.
 
 import { $, element } from '../core/dom.js';
 import { componentServer } from '../comfy/components.js';
@@ -10,6 +10,9 @@ const WORKING = ['generate', 'upscale', 'detail', 'inpaint'];
 const POLL_MS = 1500;
 
 const sizeText = (bytes) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} ${t('unit.gb')}` : `${Math.round(bytes / 1e6)} ${t('unit.mb')}`);
+
+// The weights that do nothing without the LLLite nodes
+const LLLITE = ['control', 'inpaint'];
 
 // What to say of one file now. `chosen`: another file the settings name in its place
 export function stateOf(item, job, chosen = false) {
@@ -91,7 +94,11 @@ export class Components {
             this.#drawNotice();
             return;
         }
-        list.replaceChildren(...this.#data.items.map((item) => this.#row(item)));
+        const rows = this.#data.items.map((item) => this.#row(item));
+        // The ones that turn on one feature each stand apart from what generating needs
+        const first = this.#data.items.findIndex((item) => !item.required);
+        if (first >= 0) rows.splice(first, 0, element('b', { className: 'component-group', textContent: t('components.optionalTitle') }));
+        list.replaceChildren(...rows);
         this.#drawNotice();
     }
 
@@ -100,7 +107,11 @@ export class Components {
         const { state, text } = stateOf(item, job, this.#chosen(item));
         const row = element('div', { className: `component ${state}` });
         const name = element('div', { className: 'component-name' });
-        name.append(element('b', { textContent: t(`component.${item.role}`) }), element('span', { className: 'hint', textContent: ` ${item.file}, ${sizeText(item.size)}` }));
+        const about = [item.file, sizeText(item.size), item.licence].filter(Boolean).join(', ');
+        name.append(element('b', { textContent: t(`component.${item.role}`) }), element('span', { className: 'hint', textContent: ` ${about}` }));
+        if (LLLITE.includes(item.role) && !this.studio.capabilities.hasLllite) {
+            name.append(element('p', { className: 'hint', textContent: t('components.needsLllite') }));
+        }
         const note = element('span', { className: 'component-state', textContent: text });
         row.append(name, note);
         if (state === 'missing' || state === 'error') {

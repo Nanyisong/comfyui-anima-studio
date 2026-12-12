@@ -527,7 +527,7 @@
                 <button type="button" id="compareClose" data-i18n="compare.close"></button>
             </div>
         </div>
-        <img id="result" alt="" data-i18n-title="picture.actions" hidden>
+        <img id="result" alt="" data-i18n-title="picture.openFull" hidden>
         <div id="pictureActions" hidden>
             <button type="button" data-action="detail" data-i18n="picture.detail"></button>
             <button type="button" data-action="inpaint" data-i18n="nav.inpaint"></button>
@@ -573,19 +573,13 @@
         <div id="libraryGrid"></div>
         <button type="button" id="libraryMore" hidden data-i18n="gallery.more"></button>
     </div>
-    <div id="pictureMenu" popover>
-        <button type="button" data-action="restore" data-i18n="picture.restore"></button>
-        <button type="button" data-action="template" data-i18n="picture.templateLong"></button>
-        <button type="button" data-action="upscale" data-i18n="picture.upscale"></button>
-        <button type="button" data-action="detail" data-i18n="picture.detail"></button>
-        <button type="button" data-action="inpaint" data-i18n="nav.inpaint"></button>
-        <button type="button" data-action="caption" data-i18n="picture.caption"></button>
-        <button type="button" data-action="control" data-i18n="picture.controlLong"></button>
-        <button type="button" data-action="compare" data-i18n="picture.compareLong"></button>
-        <button type="button" data-action="favorite" data-i18n="picture.favorite"></button>
-        <button type="button" data-action="delete" data-i18n="common.delete"></button>
-        <a target="_blank" data-i18n="picture.openFull"></a>
-    </div>
+    <dialog id="viewer">
+        <button type="button" id="viewerClose" data-i18n-title="common.close">✕</button>
+        <div id="viewerStage"><img id="viewerImage" alt="" draggable="false"></div>
+        <button type="button" id="viewerPrevious">‹</button>
+        <button type="button" id="viewerNext">›</button>
+        <div id="viewerActions"></div>
+    </dialog>
     <script type="module" src="/anima-studio/static/app.js"></script>
 </body>
 </html>

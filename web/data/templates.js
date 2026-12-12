@@ -8,6 +8,9 @@ export const listKey = (name) => name.trim().replace(/\s+/g, ' ').toLowerCase();
 // Lines that can be picked; an empty one or a # comment cannot
 export const linesOf = (text) => text.split('\n').map((line) => line.trim()).filter((line) => line && !line.startsWith('#'));
 
+// A choice between fewer options than this is dealt like cards, where a streak is seen
+const DEALT_BELOW = 10;
+
 const byKey = (lists) => new Map(Object.entries(lists).map(([name, text]) => [listKey(name), linesOf(text)]));
 
 // The same seed gives the same picks, so that a picture can be made again
@@ -21,16 +24,44 @@ function seeded(seed) {
     };
 }
 
-// A function that fills the templates of the texts of one run
-export function expander(lists, seed) {
+// The options not dealt yet. With none left the deck starts over, not with the one dealt last
+function undealt(options, dealt) {
+    const left = [...options];
+    for (const option of dealt) {
+        const at = left.indexOf(option);
+        if (at >= 0) left.splice(at, 1);
+    }
+    if (left.length) return left;
+    const last = dealt.at(-1);
+    dealt.length = 0;
+    const others = options.filter((option) => option !== last);
+    return others.length ? others : [...options];
+}
+
+// A function that fills the templates of the texts of one run. With a `deck`, kept from run
+// to run, no option of a small choice comes again before the others have had their turn
+export function expander(lists, seed, deck) {
     const known = byKey(lists);
     const random = seeded(seed);
     // A list named twice gives two different lines, until it runs out
     const taken = new Map();
     const pick = (options) => options[Math.floor(random() * options.length)];
 
+    // One of the options of a template; `avoid` are lines this run already has
+    function draw(slot, options, avoid) {
+        const dealt = deck && options.length < DEALT_BELOW ? (deck[slot] ??= []) : null;
+        const left = dealt ? undealt(options, dealt) : options;
+        const fresh = avoid ? left.filter((option) => !avoid.has(option)) : left;
+        const chosen = pick(fresh.length ? fresh : left);
+        dealt?.push(chosen);
+        return chosen;
+    }
+
     function choose(body, whole) {
-        if (body.includes('|')) return pick(body.split('|')).trim();
+        if (body.includes('|')) {
+            const variants = body.split('|').map((variant) => variant.trim());
+            return draw(variants.join('|'), variants);
+        }
         const key = listKey(body);
         const lines = known.get(key);
         // An unknown name stays as written
@@ -38,7 +69,7 @@ export function expander(lists, seed) {
         const used = taken.get(key) ?? new Set();
         taken.set(key, used);
         if (used.size === lines.length) used.clear();
-        const line = pick(lines.filter((option) => !used.has(option)));
+        const line = draw(`{${key}}`, lines, used);
         used.add(line);
         return line;
     }
@@ -98,14 +129,21 @@ export function missingLists(texts, lists) {
 }
 
 // The settings of one run with the templates of every prompt filled in
-export function expandSettings(settings, lists, seed) {
-    const expand = expander(lists, seed);
+export function expandSettings(settings, lists, seed, decks) {
+    // Each field has a deck of its own: a prompt that is not used now deals nothing from it
+    const expanders = new Map();
+    const shared = !decks && expander(lists, seed);
+    const of = (field) => {
+        if (shared) return shared;
+        if (!expanders.has(field)) expanders.set(field, expander(lists, seed, decks[field] ??= {}));
+        return expanders.get(field);
+    };
     // The prompt goes first: what it gets does not depend on the other fields
     const filled = Object.fromEntries(['prompt', 'negative', 'detailStyle', 'detailPrompt', 'inpaintPrompt', 'upscalePrompt']
-        .map((name) => [name, expand(settings[name] ?? '')]));
+        .map((name) => [name, of(name)(settings[name] ?? '')]));
     const found = settings.detailFound && {
         ...settings.detailFound,
-        spots: settings.detailFound.spots.map((spot) => ({ ...spot, prompt: expand(spot.prompt ?? '') })),
+        spots: settings.detailFound.spots.map((spot) => ({ ...spot, prompt: of('spots')(spot.prompt ?? '') })),
     };
     return { ...settings, ...filled, detailFound: found };
 }

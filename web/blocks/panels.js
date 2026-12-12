@@ -45,17 +45,17 @@ export function mountGallery(studio) {
             mark: $('libraryMark'),
             remove: $('libraryRemove'),
         },
-        onPick: (entry, event) => {
+        onPick: (entry) => {
             studio.stage.result();
-            studio.menu.open(entry, event);
+            studio.viewer.open(entry);
         },
-        onShow: (entry) => studio.menu.show(entry),
+        onShow: (entry) => studio.viewer.show(entry),
         onError: (text) => studio.status(text),
     });
     $('openLibrary').addEventListener('click', () => studio.gallery.open());
     $('libraryClose').addEventListener('click', () => studio.gallery.close());
     document.addEventListener('keydown', (event) => {
-        // The first Escape closes the menu, the next one the library
-        if (event.key === 'Escape' && !$('pictureMenu').matches(':popover-open')) studio.gallery.close();
+        // The first Escape closes the opened picture, the next one the library
+        if (event.key === 'Escape' && !$('viewer').open) studio.gallery.close();
     });
 }

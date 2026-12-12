@@ -94,6 +94,9 @@ export function initGallery({ result, strip, library, onPick, onShow, onError, o
         await refresh();
     }
 
+    // The pictures gone through from the one that is open
+    const around = () => (panel.hidden ? recent : found);
+
     function show(entry) {
         current = entry ?? null;
         result.hidden = !entry;
@@ -118,7 +121,7 @@ export function initGallery({ result, strip, library, onPick, onShow, onError, o
                 return;
             }
             show(entry);
-            onPick(entry, event);
+            onPick(entry);
         });
         return thumb;
     }
@@ -196,12 +199,19 @@ export function initGallery({ result, strip, library, onPick, onShow, onError, o
     });
     // A click made from the keyboard has no place
     result.addEventListener('click', (event) => {
-        if (!event.detail || hit(event)) onPick(current, event);
+        if (!event.detail || hit(event)) onPick(current);
     });
     refresh();
 
     return {
         current: () => current,
+        find: (name) => around().find((entry) => entry.name === name),
+        // The picture `step` places away, none for a picture that is not in the list
+        beside(name, step) {
+            const list = around();
+            const at = list.findIndex((entry) => entry.name === name);
+            return at < 0 ? undefined : list[at + step];
+        },
         show,
         refresh,
         open() {

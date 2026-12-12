@@ -50,6 +50,9 @@ the studio share the settings. Ctrl+Enter starts the open page.
 
 Only ComfyUI and the Anima files are required. A page or block that misses something says so.
 
+The model files below, except the VACE weights and the describer, can be downloaded under
+**Settings → Components**; node packs are installed in ComfyUI Manager.
+
 | Feature | Needs |
 | --- | --- |
 | ControlNet | ComfyUI-Anima-LLLite nodes and Anima LLLite weights |
@@ -79,7 +82,8 @@ the ComfyUI user folder and is sent to Civitai only.
 
 `{list name}` in a prompt becomes a random line of that list, `{red|blue}` one of the variants
 written in place, `{{naruto|bleach}}` a line of one of those lists. Lines starting with `#` are
-not picked. The picks follow the seed, so a picture can be made again. The starter lists
+not picked. With a fixed seed the picks follow it, so a picture can be made again; with a random seed a choice
+between fewer than ten is dealt like cards, so that none comes again before the rest had its turn. The starter lists
 (characters of grown-ups only, artists, styles and so on) take their tags from
 [Laxhar/noob-wiki](https://huggingface.co/datasets/Laxhar/noob-wiki) (Apache-2.0).
 

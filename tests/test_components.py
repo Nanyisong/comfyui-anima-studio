@@ -183,6 +183,25 @@ class ComponentsTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(fetch.jobs["vae"]["state"], "cancelled")
         self.assertFalse((self.root / "vae" / "qwen_image_vae.safetensors").exists())
 
+    async def test_downloads_the_files_of_a_folder(self):
+        parts = tuple((name, str(self.hub.server.make_url("/" + name)), len(BODY)) for name in ("tags.csv", "model.onnx"))
+        folder = dataclasses.replace(self.component, file="tagger", parts=parts, size=2 * len(BODY))
+        catalog.CATALOG = (folder,)
+        await self.run_now()
+        written = self.root / "vae" / "tagger"
+        self.assertEqual(sorted(path.name for path in written.iterdir()), ["model.onnx", "tags.csv"])
+        self.assertEqual((fetch.jobs["vae"]["state"], fetch.jobs["vae"]["done"]), ("done", 2 * len(BODY)))
+        # What is finished already is not asked for again
+        (written / "model.onnx").unlink()
+        asked = len(self.hub.asked)
+        await self.run_now()
+        self.assertEqual(len(self.hub.asked), asked + 1)
+
+    def test_weights_of_a_kind_stand_in_for_each_other(self):
+        control = next(each for each in self.original if each.id == "control")
+        self.assertTrue(catalog.is_present(control, lambda folder: ["anima-lllite-lineart-1.safetensors"]))
+        self.assertFalse(catalog.is_present(control, lambda folder: ["anima-lllite-inpainting-v2.safetensors"]))
+
     async def test_answers_the_page(self):
         app = web.Application()
         app.add_routes(routes.routes)

@@ -1,4 +1,4 @@
-"""What the studio needs from the folders of models: the list, and what of it is there.
+"""What the studio takes from the folders of models: the list, and what of it is there.
 
 Only files of the list can be asked for, so the page never sends an address.
 """
@@ -7,6 +7,8 @@ import re
 from dataclasses import asdict, dataclass
 
 HUB = "https://huggingface.co/circlestone-labs/Anima/resolve/main/split_files"
+LLLITE = "https://huggingface.co/kohya-ss/Anima-LLLite/resolve/main"
+TAGGER = "https://huggingface.co/SmilingWolf/wd-eva02-large-tagger-v3/resolve/main"
 
 
 @dataclass(frozen=True)
@@ -19,21 +21,48 @@ class Component:
     size: int
     # Without a required one nothing can be generated
     required: bool
-    # What the page says of it: "model", "encoder", "vae"
+    # What the page says of it: "model", "encoder", "detector" and so on
     role: str
     # Another file whose name matches is as good: whoever has some Anima model needs no more
     like: str = ""
+    # The terms it comes under, where they are worth a word
+    licence: str = ""
+    # (name, address, size) of each file of one that is a folder; `file` is then its name
+    parts: tuple = ()
 
 
 CATALOG = (
     Component("model", "diffusion_models", "anima-aesthetic-v1.1.safetensors",
-              f"{HUB}/diffusion_models/anima-aesthetic-v1.1.safetensors", 4182230656, True, "model", like="anima"),
+              f"{HUB}/diffusion_models/anima-aesthetic-v1.1.safetensors", 4182230656, True, "model", like="anima",
+              licence="non-commercial"),
     Component("encoder", "text_encoders", "qwen_3_06b_base.safetensors",
               f"{HUB}/text_encoders/qwen_3_06b_base.safetensors", 1192135096, True, "encoder"),
     Component("vae", "vae", "qwen_image_vae.safetensors",
               f"{HUB}/vae/qwen_image_vae.safetensors", 253806246, True, "vae"),
     Component("turbo", "diffusion_models", "anima-turbo-v1.2.safetensors",
-              f"{HUB}/diffusion_models/anima-turbo-v1.2.safetensors", 4182230656, False, "turbo", like="turbo"),
+              f"{HUB}/diffusion_models/anima-turbo-v1.2.safetensors", 4182230656, False, "turbo", like="turbo",
+              licence="non-commercial"),
+    # One feature each
+    Component("detector", "checkpoints", "sam3.1_multiplex_fp16.safetensors",
+              "https://huggingface.co/Comfy-Org/sam3.1/resolve/main/checkpoints/sam3.1_multiplex_fp16.safetensors",
+              1745546848, False, "detector", like="sam3", licence="SAM License"),
+    Component("control", "controlnet", "anima-lllite-any-test-like-v2.safetensors",
+              f"{LLLITE}/anima-lllite-any-test-like-v2.safetensors", 16403008, False, "control",
+              like=r"anima[-_]?lllite(?!.*(inpaint|regional))", licence="non-commercial"),
+    Component("inpaint", "controlnet", "anima-lllite-inpainting-v2.safetensors",
+              f"{LLLITE}/anima-lllite-inpainting-v2.safetensors", 65772872, False, "inpaint",
+              like=r"anima.*inpaint", licence="non-commercial"),
+    Component("upscale", "upscale_models", "RealESRGAN_x4plus_anime_6B.pth",
+              "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.2.4/RealESRGAN_x4plus_anime_6B.pth",
+              17938799, False, "upscale", like=".", licence="BSD-3-Clause"),
+    Component("tagger", "taggers", "wd-eva02-large-tagger-v3", "", 1260744467, False, "tagger", like=".",
+              licence="Apache-2.0",
+              parts=(("selected_tags.csv", f"{TAGGER}/selected_tags.csv", 308468),
+                     ("model.onnx", f"{TAGGER}/model.onnx", 1260435999))),
+    Component("depth", "geometry_estimation", "depth_anything_3_mono_large.safetensors",
+              "https://huggingface.co/Comfy-Org/Depth-Anything-3/resolve/main/geometry_estimation/"
+              "depth_anything_3_mono_large.safetensors",
+              1336748056, False, "depth", like="depth_anything_3", licence="Apache-2.0"),
 )
 
 
@@ -58,4 +87,4 @@ def is_present(component, listing):
 
 def overview(listing):
     """Every component as the page sees it, with whether it is already in place."""
-    return [{**asdict(each), "url": None, "present": is_present(each, listing)} for each in CATALOG]
+    return [{**asdict(each), "url": None, "parts": None, "present": is_present(each, listing)} for each in CATALOG]

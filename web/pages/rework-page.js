@@ -1,6 +1,6 @@
 // A tab that redraws a ready picture, with a prompt of its own.
 
-import { expandSettings, templateOf } from '../data/templates.js';
+import { templateOf } from '../data/templates.js';
 import { $ } from '../core/dom.js';
 import { PicturePage } from './picture-page.js';
 import { t } from '../i18n/index.js';
@@ -36,7 +36,7 @@ export class ReworkPage extends PicturePage {
         const calledOff = studio.runs.series();
         for (let run = 0; run < runs; run++) {
             const seed = studio.nextSeed(base + run);
-            const filled = expandSettings(values, studio.lists, seed);
+            const filled = studio.fill(seed);
             const pipeline = new this.pipeline(this.params(studio.runValues(filled, { seed, ...extra })));
             const used = filled[this.promptKey].trim() || filled.prompt;
             // The prompt of a rework is its own, and so is its template

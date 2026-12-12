@@ -50,7 +50,7 @@ export function showTab(studio, id) {
     for (const page of pages) page.panel.hidden = page !== current;
     document.body.dataset.tab = id;
     studio.stage.work();
-    studio.menu?.closeCompare();
+    studio.viewer?.closeCompare();
     // The pictures of the studio give way to the cards and results of the lab
     document.body.classList.toggle('lora-tab', id === 'lora' || id === 'library');
     const button = $('generate');

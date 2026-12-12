@@ -409,23 +409,24 @@ await state('lora taken');
 // ---- the gallery and the menu of a picture
 await tab('generate');
 await click('#result', 700);
-await click('#pictureMenu [data-action=restore]');
+await click('#viewerActions [data-action=restore]');
 await state('restored');
 await click('#result', 700);
-await click('#pictureMenu [data-action=template]');
+await click('#viewerActions [data-action=template]');
 await state('template');
 await click('#result', 700);
-await click('#pictureMenu [data-action=upscale]', 2500);
+await click('#viewerActions [data-action=upscale]', 2500);
 await state('menu upscale');
 for (const action of ['detail', 'inpaint', 'caption', 'control']) {
     await tab('generate');
     await click('#result', 700);
-    await click(`#pictureMenu [data-action=${action}]`, 2500);
+    await click(`#viewerActions [data-action=${action}]`, 2500);
     await state(`menu ${action}`);
 }
 await set('controlOn', false);
 await click('#result', 700);
-await click('#pictureMenu [data-action=favorite]');
+await click('#viewerActions [data-action=favorite]');
+await click('#viewerClose', 300);
 await click('#openLibrary', 1500);
 await click('#librarySelect', 500);
 await click('#libraryAll', 500);
@@ -528,12 +529,13 @@ await set('controlOn', false);
 // Compare before and after, delete, preset removal, loading prompts only
 await click('#result', 700);
 await check('compare offered', "!document.querySelector('[data-action=compare]').hidden");
-await click('#pictureMenu [data-action=compare]', 800);
+await click('#viewerActions [data-action=compare]', 800);
 await check('compare open', "!document.querySelector('#compare').hidden");
 await click('#compareClose', 300);
 await click('#result', 700);
-await click('#pictureMenu [data-action=delete]', 300);
-await click('#pictureMenu [data-action=delete]', 1500);
+await click('#viewerActions [data-action=delete]', 300);
+await click('#viewerActions [data-action=delete]', 1500);
+await click('#viewerClose', 300);
 await click('#presetSave', 300);
 await type('#presetName', 'zz two');
 await click('#presetConfirm', 1500);

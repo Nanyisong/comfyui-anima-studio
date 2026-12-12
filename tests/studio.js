@@ -3,6 +3,7 @@
 import { fakeElement } from './browser.js';
 import { Settings } from '../web/core/settings.js';
 import { snapshotOf } from '../web/data/snapshot.js';
+import { expandSettings } from '../web/data/templates.js';
 
 export function fakeStudio(values = {}) {
     const settings = new Settings();
@@ -27,6 +28,7 @@ export function fakeStudio(values = {}) {
         },
         capabilities: { finder: 'sam3' },
         templateProblem: () => null,
+        fill: (seed) => expandSettings(settings.values, studio.lists, seed),
         activeLoras: () => [],
         runValues: (from, own) => ({ ...from, ...settings.preset(), loras: [], finder: 'sam3', ...own }),
         snapshot: (seed, from) => snapshotOf(settings.values, settings.preset(), seed, from),

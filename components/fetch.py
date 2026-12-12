@@ -32,12 +32,13 @@ def target_of(component, folders):
     return Path(named) / component.file
 
 
-async def receive(job, client, component, part):
-    """Reads the file into `part`, going on from what an earlier try has left there."""
+async def receive(job, client, url, size, part, before):
+    """Reads a file into `part`, going on from what an earlier try has left there. `before` is
+    what the files ahead of it in the same download came to."""
     have = part.stat().st_size if part.exists() else 0
     headers = {"Range": f"bytes={have}-"} if have else {}
-    async with client.get(component.url, allow_redirects=True, headers=headers) as response:
-        if response.status == 416 and have == component.size:
+    async with client.get(url, allow_redirects=True, headers=headers) as response:
+        if response.status == 416 and have == size:
             return
         if response.status not in (200, 206):
             raise Refused("server.hubStatus", status=response.status)
@@ -46,9 +47,8 @@ async def receive(job, client, component, part):
         # A server that sent the whole file again takes the file from its start
         if response.status == 200:
             have = 0
-        job["total"] = have + (response.content_length or component.size - have)
-        job["done"] = have
-        if shutil.disk_usage(part.parent).free < job["total"] - have:
+        job["done"] = before + have
+        if shutil.disk_usage(part.parent).free < size - have:
             raise Refused("server.noSpace")
         with part.open("ab" if have else "wb") as stream:
             async for block in response.content.iter_chunked(1 << 20):
@@ -56,40 +56,58 @@ async def receive(job, client, component, part):
                 job["done"] += len(block)
 
 
-async def run(component, target, session=aiohttp.ClientSession):
-    job = jobs[component.id]
+async def fetch_file(job, client, url, size, target, before):
     part = target.with_name(target.name + ".part")
     # A broken connection leaves the part for the next try, or the next start
     keep = False
     try:
-        async with turn:
-            job["state"] = "loading"
-            target.parent.mkdir(parents=True, exist_ok=True)
-            async with session(timeout=TIMEOUT) as client:
-                for attempt in range(TRIES):
-                    try:
-                        await receive(job, client, component, part)
-                        break
-                    except (aiohttp.ClientError, asyncio.TimeoutError, OSError):
-                        keep = True
-                        if attempt == TRIES - 1:
-                            raise
-                        await asyncio.sleep(PAUSE)
-                keep = False
-            if part.stat().st_size != component.size:
-                raise Refused("server.badSize")
-            part.replace(target)
-        job["state"] = "done"
+        for attempt in range(TRIES):
+            try:
+                await receive(job, client, url, size, part, before)
+                break
+            except (aiohttp.ClientError, asyncio.TimeoutError, OSError):
+                keep = True
+                if attempt == TRIES - 1:
+                    raise
+                await asyncio.sleep(PAUSE)
+        keep = False
+        if part.stat().st_size != size:
+            raise Refused("server.badSize")
+        part.replace(target)
     except asyncio.CancelledError:
         keep = False
+        raise
+    finally:
+        if not keep:
+            part.unlink(missing_ok=True)
+
+
+async def run(component, target, session=aiohttp.ClientSession):
+    job = jobs[component.id]
+    if component.parts:
+        files = [(url, size, target / name) for name, url, size in component.parts]
+    else:
+        files = [(component.url, component.size, target)]
+    try:
+        async with turn:
+            job["state"] = "loading"
+            async with session(timeout=TIMEOUT) as client:
+                before = 0
+                for url, size, path in files:
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    # A file of a folder that an earlier try has finished is not asked for again
+                    if not (component.parts and path.is_file() and path.stat().st_size == size):
+                        await fetch_file(job, client, url, size, path, before)
+                    before += size
+                    job["done"] = before
+        job["state"] = "done"
+    except asyncio.CancelledError:
         job["state"] = "cancelled"
     except Refused as error:
         job.update(state="error", error=error.code, errorParams=error.params)
     except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as error:
         job.update(state="error", error="server.failed", errorParams={"problem": str(error) or type(error).__name__})
     finally:
-        if not keep:
-            part.unlink(missing_ok=True)
         tasks.pop(component.id, None)
 
 

@@ -27,7 +27,7 @@ export class VariantsGrid {
                 studio.settings.store();
                 this.#view.render();
             },
-            onPick: (entry, event) => studio.menu.open(entry, event),
+            onPick: (entry) => studio.viewer.open(entry),
         });
         this.#view.render();
         studio.fields.gridParam.addEventListener('input', () => {

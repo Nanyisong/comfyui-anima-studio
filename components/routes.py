@@ -1,6 +1,7 @@
 """The requests of the page about the components."""
 
 import functools
+from pathlib import Path
 
 import folder_paths
 from aiohttp import web
@@ -9,12 +10,16 @@ from server import PromptServer
 
 from ..loralib.catalog import Refused
 from . import catalog, fetch
+from .taggers import tagger_folders
 
 ROOT = "/anima-studio/components"
 routes = PromptServer.instance.routes
 
 
 def listing(folder):
+    # The taggers are folders that ComfyUI knows nothing of
+    if folder == "taggers":
+        return list(tagger_folders())
     try:
         return folder_paths.get_filename_list(folder)
     except KeyError:
@@ -22,6 +27,8 @@ def listing(folder):
 
 
 def folders(folder):
+    if folder == "taggers":
+        return [str(Path(folder_paths.models_dir) / "taggers")]
     try:
         return folder_paths.get_folder_paths(folder)
     except KeyError:
