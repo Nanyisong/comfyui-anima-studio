@@ -85,6 +85,11 @@ def places_of(boxes):
     return found
 
 
+def from_left(boxes):
+    """The order the sentences stand in; of two one above the other the first given goes first."""
+    return sorted(range(len(boxes)), key=lambda i: boxes[i][0] + boxes[i][2] / 2)
+
+
 def compose(prompt, boxes, texts, placed=True):
     """The prompt of the whole picture and the sentence of every region in it. Without `placed`
     the sentences do not say where: "on the left" keeps figures apart, and they cannot embrace."""
@@ -94,8 +99,7 @@ def compose(prompt, boxes, texts, placed=True):
     head = prompt.strip().rstrip(" ,")
     if head and head[-1] not in ".!?":
         head += "."
-    from_left = sorted(range(len(boxes)), key=lambda i: boxes[i][0] + boxes[i][2] / 2)
-    return " ".join(part for part in [head, *(sentences[i] for i in from_left)] if part), sentences
+    return " ".join(part for part in [head, *(sentences[i] for i in from_left(boxes))] if part), sentences
 
 
 def span_of(whole, piece, before=None):
@@ -107,6 +111,16 @@ def span_of(whole, piece, before=None):
         if whole[start:start + len(piece)] == piece:
             return list(range(start, start + len(piece)))
     raise ValueError("Anima Studio: the text of a region was not found in the composed prompt")
+
+
+def spans_of(ids, composed, sentences, boxes):
+    """The indices of every region's sentence in the composed prompt; `ids` gives the tokens of a text."""
+    # From the last sentence back, so that two regions with the same words get one each
+    whole, spans, before = ids(composed), [None] * len(sentences), None
+    for number in reversed(from_left(boxes)):
+        spans[number] = span_of(whole, ids(sentences[number]), before)
+        before = spans[number][0]
+    return spans
 
 
 def shares(masks, height, width):
@@ -227,12 +241,8 @@ class AnimaStudioRegions:
         tokens = clip.tokenize(composed)
         if "t5xxl" not in tokens:
             raise ValueError("Anima Studio: regions need the text encoder of Anima")
-        ids = lambda found: [token[0] for token in found["t5xxl"][0]]
-        # From the right, so that two regions with the same words get a sentence each
-        spans, before = [None] * len(sentences), None
-        for number in sorted(range(len(boxes)), key=lambda i: boxes[i][0] + boxes[i][2] / 2, reverse=True):
-            spans[number] = span_of(ids(tokens), ids(clip.tokenize(sentences[number])), before)
-            before = spans[number][0]
+        ids = lambda text: [token[0] for token in clip.tokenize(text)["t5xxl"][0]]
+        spans = spans_of(ids, composed, sentences, boxes)
         patched = model.clone()
         masks = divide(masks, boxes)
         patched.add_wrapper_with_key(comfy.patcher_extension.WrappersMP.DIFFUSION_MODEL, WRAPPER_KEY,

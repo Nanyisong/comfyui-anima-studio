@@ -1,3 +1,4 @@
 # Left out of the package of the Comfy Registry: only for developing
 tests/
 .github/
+design/

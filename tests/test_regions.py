@@ -33,6 +33,16 @@ class ComposeTest(unittest.TestCase):
         self.assertEqual(composed, "an embrace. red woman. silver man.")
         self.assertEqual(sentences, ["silver man.", "red woman."])
 
+    def test_finds_the_sentence_of_each_region_however_they_stand(self):
+        ids = lambda text: [ord(sign) for sign in text]
+        stacked = [(0, 0, 0.5, 0.5), (0.5, 0, 0.5, 0.5), (0.5, 0.5, 0.5, 0.5), (0, 0.5, 0.5, 0.5)]
+        for texts in (["robin", "tatsumaki", "fern", "one more"], ["a cat"] * 4):
+            for placed in (True, False):
+                composed, sentences = regions.compose("four,", stacked, texts, placed)
+                spans = regions.spans_of(ids, composed, sentences, stacked)
+                self.assertEqual(["".join(composed[i] for i in span) for span in spans], sentences)
+                self.assertEqual(len({span[0] for span in spans}), 4)
+
     def test_names_corners_and_backgrounds_and_counts_when_words_repeat(self):
         self.assertEqual(regions.places_of([(0, 0, 1, 1), (0.02, 0.02, 0.3, 0.4), (0.4, 0.6, 0.2, 0.3)]),
                          ["In the background", "At the top left", "At the bottom"])
