@@ -1710,6 +1710,81 @@ body[data-tab="library"] main {
     overflow: hidden;
 }
 
+#folderBlock {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+#folderBlock > .hint:empty {
+    display: none;
+}
+
+#folderTree {
+    max-height: 34vh;
+    overflow: auto;
+    background: var(--well);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 4px;
+}
+
+#folderTree ul {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+#folderTree ul ul {
+    padding-left: 18px;
+}
+
+.folder-row {
+    display: flex;
+    align-items: center;
+}
+
+.folder-row > .folder-fold {
+    flex: none;
+    width: 22px;
+    padding: 2px 0;
+    border-color: transparent;
+}
+
+/* a folder with nothing to unfold starts where the others have their name */
+#folderTree ul ul .folder-name:first-child {
+    margin-left: 22px;
+}
+
+.folder-name {
+    display: flex;
+    flex: 1;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+    padding: 2px 6px;
+    border-color: transparent;
+    text-align: left;
+}
+
+.folder-name span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.folder-name small {
+    color: var(--quiet);
+}
+
+.folder-name[aria-pressed="true"] {
+    background: var(--chosen);
+}
+
+.folder-name.over {
+    border-color: var(--yellow);
+}
+
 #libraryMain {
     display: flex;
     flex: 1 1 0;

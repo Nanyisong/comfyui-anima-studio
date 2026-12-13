@@ -45,8 +45,31 @@ def folders():
     found = []
     for root in catalog.roots():
         inside = [path.relative_to(root).as_posix() for path in root.rglob("*") if path.is_dir()]
-        found.append({"root": str(root), "folders": sorted(each for each in inside if catalog.TRASH not in each.split("/"))})
+        # The trash and hidden folders, as ".git", are not the user's to sort LoRAs into
+        shown = [each for each in inside if not any(part == catalog.TRASH or part.startswith(".") for part in each.split("/"))]
+        found.append({"root": str(root), "folders": sorted(shown)})
     return found
+
+
+def make_folder(root, parent, name):
+    """A new folder inside `parent` of a LoRA root; its path relative to the root."""
+    target = folder_in(root, parent) / safe_name(name)
+    if target.exists():
+        raise Refused("server.alreadyThere", name=target.name)
+    target.mkdir(parents=True)
+    return {"folder": target.relative_to(root).as_posix()}
+
+
+def drop_folder(folder):
+    """Removes a folder that holds nothing, from every LoRA root that has it."""
+    there = [target for root in catalog.roots() if (target := folder_in(root, folder)) != root and target.is_dir()]
+    if not there:
+        raise Refused("server.badRequest")
+    for target in there:
+        if any(target.iterdir()):
+            raise Refused("server.folderNotEmpty")
+    for target in there:
+        target.rmdir()
 
 
 def companions(path):
@@ -67,6 +90,10 @@ def carry(path, folder, stem):
             shutil.move(source, target)
             done.append((source, target))
     except OSError as error:
+        # A move to another drive is a copy and then a removal: a copy whose original is
+        # still there goes, or the LoRA would be left in both places
+        if source.exists() and target.exists() and not target.samefile(source):
+            target.unlink()
         for source, target in reversed(done):
             shutil.move(target, source)
         raise Refused("server.notMoved", problem=error.strerror or error)
@@ -105,8 +132,9 @@ def rename(file, name):
 
 
 def move(file, root, folder):
+    """Into `folder` of `root`; without a root, of the one the LoRA lies in."""
     source = catalog.required(file)
-    return moved(source, folder_in(root, folder), source.stem)
+    return moved(source, folder_in(root or catalog.root_of(source), folder), source.stem)
 
 
 def delete(file):

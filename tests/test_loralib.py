@@ -10,11 +10,13 @@ import hashlib
 import importlib
 import io
 import json
+import shutil
 import sys
 import tempfile
 import types
 import unittest
 from pathlib import Path
+from unittest import mock
 
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
@@ -91,6 +93,16 @@ class Catalogue(Folders):
             ["anima/ink", "anima", "Ink wash", "Anima", ["style"], ["inkwash"], 0.7, 0.7, True, 8, True])
         self.assertTrue(item["preview"].startswith("/anima-studio/loras/preview?name="))
         self.assertTrue(item["preview"].endswith("&as=.jpeg"))
+
+    def test_takes_the_base_model_from_the_folder_when_nothing_is_written(self):
+        self.add("Anima/plain")
+        self.add("Old - Anima/unknown", {"base_model": "Unknown"})
+        self.add("Illustrious/anima/nearest")
+        self.add("Anima/written", {"base_model": "Pony"})
+        self.add("animals/cat")
+        bases = {item["name"]: item["base"] for item in catalog.listing()}
+        self.assertEqual(bases, {"Anima/plain": "Anima", "Old - Anima/unknown": "Anima", "Illustrious/anima/nearest": "Anima",
+                                 "Anima/written": "Pony", "animals/cat": ""})
 
     def test_lists_a_lora_with_nothing_or_nonsense_beside_it(self):
         self.add("bare")
@@ -180,10 +192,44 @@ class Files(Folders):
             files.rename(file, "taken")
         self.assertIn("anima/a.b", self.names())
 
+    def test_leaves_no_copy_behind_when_a_move_fails_half_way(self):
+        file = self.full()
+
+        def across_drives(source, target):
+            # To another drive a move is a copy and a removal, and a file in use is not removed
+            shutil.copy2(source, target)
+            if source.suffix == ".safetensors":
+                raise PermissionError(13, "in use")
+            source.unlink()
+
+        with mock.patch.object(files.shutil, "move", across_drives), self.assertRaises(catalog.Refused):
+            files.move(file, str(self.other), "")
+        self.assertFalse((self.other / "a.b.safetensors").exists())
+        self.assertIn("anima/a.b", self.names())
+
     def test_moves_to_a_folder_of_another_root(self):
         file = self.full()
         self.assertEqual(files.move(file, str(self.other), "styles/new"), {"name": "styles/new/a.b"})
         self.assertTrue((self.other / "styles" / "new" / "a.b.metadata.json").is_file())
+
+    def test_makes_folders_and_removes_only_empty_ones(self):
+        file = self.full()
+        self.assertEqual(files.make_folder(str(self.root), "anima", "styles"), {"folder": "anima/styles"})
+        for root, parent, name in [(str(self.root), "anima", "styles"), (str(self.root), "..", "x"), (str(self.root), "", "a/b"),
+                                   (str(self.home), "", "x")]:
+            with self.assertRaises(catalog.Refused, msg=(parent, name)):
+                files.make_folder(root, parent, name)
+        for folder in ("anima", "", "..", "missing"):
+            with self.assertRaises(catalog.Refused, msg=folder):
+                files.drop_folder(folder)
+        self.assertEqual(files.move(file, None, "anima/styles"), {"name": "anima/styles/a.b"})
+        self.assertTrue((self.root / "anima" / "styles" / "a.b.safetensors").is_file())
+        files.make_folder(str(self.root), "", "empty")
+        files.make_folder(str(self.other), "", "empty")
+        (self.root / ".cache").mkdir()
+        self.assertNotIn(".cache", files.folders()[0]["folders"])
+        files.drop_folder("empty")
+        self.assertFalse((self.root / "empty").exists() or (self.other / "empty").exists())
 
     def test_refuses_what_would_leave_the_folders(self):
         file = self.full()

@@ -83,6 +83,16 @@ export class LoraCatalog {
         return item && toEntry(item);
     }
 
+    // A LoRA as a picker keeps it, from what a picture or an older visit has told of it
+    complete(lora) {
+        const known = this.entryOf(lora.name);
+        const strength = lora.strength ?? known?.strength ?? 1;
+        return {
+            title: baseName(lora.name), words: [], preview: '', nsfwLevel: 0, ...known, ...lora,
+            name: known?.name ?? lora.name, strength, clipStrength: lora.clipStrength ?? strength, active: lora.active ?? true,
+        };
+    }
+
     // The name of the LoRA of a ComfyUI file
     nameOfFile(file) {
         return this.#items.find((item) => stem(item.file) === stem(file))?.name;

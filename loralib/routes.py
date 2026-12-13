@@ -93,6 +93,16 @@ async def lora_folders(query):
     return {"roots": await asyncio.to_thread(files.folders)}
 
 
+@route("post", "/make-folder")
+async def lora_make_folder(body):
+    return await asyncio.to_thread(files.make_folder, body["root"], body.get("parent", ""), body["name"])
+
+
+@route("post", "/drop-folder")
+async def lora_drop_folder(body):
+    await asyncio.to_thread(files.drop_folder, body["folder"])
+
+
 @route("post", "/resolve")
 async def lora_resolve(body):
     return await downloads.resolve(body["url"])
@@ -120,7 +130,7 @@ async def lora_rename(body):
 
 @route("post", "/move")
 async def lora_move(body):
-    return await asyncio.to_thread(files.move, body["file"], body["root"], body.get("folder", ""))
+    return await asyncio.to_thread(files.move, body["file"], body.get("root"), body.get("folder", ""))
 
 
 @route("post", "/delete")

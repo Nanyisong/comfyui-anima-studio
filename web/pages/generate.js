@@ -136,6 +136,8 @@ export class GeneratePage extends Page {
             return;
         }
         $('loraCheck').hidden = false;
+        // A picture could leave half of an entry behind, which the picker cannot draw
+        values.loras.splice(0, values.loras.length, ...values.loras.map((kept) => lora.complete(kept)));
         // Entries kept from before get the preview the file has now
         for (const kept of values.loras) Object.assign(kept, lora.previewOf(kept.name));
         document.body.classList.toggle('blur-adult', values.blurPreviews);
@@ -259,7 +261,7 @@ export class GeneratePage extends Page {
         // A size the fields can hold
         for (const name of ['width', 'height']) values[name] = Math.round(values[name] / 8) * 8;
         if (loras) {
-            values.loras.splice(0, values.loras.length, ...structuredClone(loras));
+            values.loras.splice(0, values.loras.length, ...structuredClone(loras).map((lora) => studio.lora.complete(lora)));
             if (loras.length && plain.lorasOn === undefined) values.lorasOn = true;
         }
         if (turboLora !== undefined) {

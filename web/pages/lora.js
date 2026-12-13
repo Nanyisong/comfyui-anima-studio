@@ -5,6 +5,7 @@ import { imageUrl } from '../comfy/api.js';
 import { previewFrom } from '../comfy/loras.js';
 import { confirmed, disarm } from '../core/confirm.js';
 import { $, button, element, fill } from '../core/dom.js';
+import { newId } from '../core/id.js';
 import { expander } from '../data/templates.js';
 import { labPlan, promptsOf, sizeOf } from '../lora/plan.js';
 import { GenerationPipeline } from '../pipelines/generation.js';
@@ -308,7 +309,7 @@ export class LoraPage extends Page {
         const stopped = studio.runs.series();
         const calledOff = () => round !== this.#round || stopped();
         await studio.runs.takeBackWhere((run) => run.lab);
-        const id = crypto.randomUUID();
+        const id = newId();
         state.result = {
             id, prompts,
             rows: rows.map((row) => ({
@@ -321,7 +322,9 @@ export class LoraPage extends Page {
         for (const [rowIndex, row] of rows.entries()) {
             for (const [index, cell] of row.cells.entries()) {
                 const pipeline = new GenerationPipeline(generationParams({
-                    ...values, ...used, loras: cell.loras,
+                    ...values, ...used,
+                    // ComfyUI loads a LoRA by its file, a cell keeps it by its name
+                    loras: cell.loras.map((each) => ({ ...each, file: studio.lora.fileOf(each.name) })),
                     prompt: state.result.rows[rowIndex].cells[index].prompt,
                     negative: expander(lists, seed)(negative),
                     controlOn: false, autoDetail: false, autoUpscale: false,

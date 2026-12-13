@@ -10,6 +10,17 @@ export const isVace = (weights) => /vace/i.test(weights ?? '');
 
 export const node = (class_type, inputs) => ({ class_type, inputs });
 
+// ComfyUI names a file with its subfolder: a bare name of an encoder or a VAE gets the
+// one it lies in. `listed` has the clipFiles and vaeFiles of ComfyUI
+export function locateLoaders(graph, { clipFiles = [], vaeFiles = [] } = {}) {
+    const loaders = { CLIPLoader: ['clip_name', clipFiles], VAELoader: ['vae_name', vaeFiles] };
+    for (const { class_type, inputs } of Object.values(graph)) {
+        const [key, files] = loaders[class_type] ?? [];
+        if (!key || files.includes(inputs[key])) continue;
+        inputs[key] = files.find((file) => file.split(/[\\/]/).pop() === inputs[key]) ?? inputs[key];
+    }
+}
+
 // Tiles keep the video memory of a large picture in bounds
 const TILES = { tile_size: 1024, overlap: 128, temporal_size: 64, temporal_overlap: 8 };
 

@@ -1,15 +1,17 @@
 // The library of LoRAs: every one of them with filters and its card, downloading by a
 // Civitai link, and keeping the folders in order.
 
+import { DRAGGED, drawFolders } from '../blocks/folder-tree.js';
 import { LoraCard } from '../blocks/lora-card.js';
 import { loraServer } from '../comfy/loras.js';
 import { $, button, element, fill } from '../core/dom.js';
-import { choicesOf, commonTags, libraryView, linksOf } from '../data/lora-list.js';
+import { confirmed } from '../core/confirm.js';
+import { choicesOf, commonTags, folderTree, libraryView, linksOf, repoint } from '../data/lora-list.js';
 import { Page } from './page.js';
 import { t } from '../i18n/index.js';
 
 const POLL_MS = 1000;
-const FILTERS = { query: 'shelfSearch', base: 'libraryBase', folder: 'libraryFolder', tag: 'libraryTag', sort: 'librarySort' };
+const FILTERS = { query: 'shelfSearch', base: 'libraryBase', tag: 'libraryTag', sort: 'librarySort' };
 const STATES = { waiting: t('download.state.waiting'), loading: t('download.state.loading'), done: t('download.state.done'), error: t('download.state.error'), cancelled: t('download.state.cancelled') };
 
 const megabytes = (bytes) => `${Math.round(bytes / 1e6)} ${t('unit.mb')}`;
@@ -33,7 +35,8 @@ export class LibraryPage extends Page {
 
     mount() {
         this.#card = new LoraCard(this.studio, $('loraCard'), {
-            onChanged: () => this.#draw(),
+            // The card may have moved the LoRA, which changes what the folders hold
+            onChanged: () => this.#loadFolders(),
             onClose: () => {
                 $('loraCard').hidden = true;
                 this.#markOpen();
@@ -43,7 +46,7 @@ export class LibraryPage extends Page {
         this.panel.addEventListener('keydown', (event) => event.key === 'Enter' && event.target.matches('input') && event.preventDefault());
         const keep = () => {
             const typed = Object.entries(FILTERS).map(([key, id]) => [key, $(id).value]);
-            this.values.shelf = { ...Object.fromEntries(typed), favorite: $('libraryFavorite').checked };
+            this.values.shelf = { ...Object.fromEntries(typed), folder: this.values.shelf.folder, favorite: $('libraryFavorite').checked };
             this.studio.settings.store();
             this.#draw();
         };
@@ -54,6 +57,10 @@ export class LibraryPage extends Page {
         $('downloadClear').addEventListener('click', () => this.#clear());
         $('downloadRoot').addEventListener('change', () => this.#offerFolders());
         $('downloadStart').addEventListener('click', () => this.#start());
+
+        $('folderCreate').addEventListener('click', () => this.#makeFolder());
+        $('folderName').addEventListener('keydown', (event) => event.key === 'Enter' && this.#makeFolder());
+        $('folderRemove').addEventListener('click', () => this.#removeFolder());
 
         $('libraryUnknown').addEventListener('click', () => this.#fetchUnknown());
         $('libraryUpdates').addEventListener('click', () => this.#updates());
@@ -97,13 +104,22 @@ export class LibraryPage extends Page {
         }
         this.#draw();
         this.#poll();
+        await this.#loadFolders();
+    }
+
+    // The empty folders are known to the server only
+    async #loadFolders() {
         try {
             this.#roots = await loraServer.folders();
-            fill($('downloadRoot'), this.#roots.map((each) => each.root), $('downloadRoot').value);
-            this.#offerFolders();
         } catch (error) {
             this.#say(error.message);
+            return;
         }
+        const roots = this.#roots.map((each) => each.root);
+        fill($('downloadRoot'), roots, $('downloadRoot').value);
+        fill($('folderRoot'), roots, $('folderRoot').value);
+        this.#offerFolders();
+        this.#draw();
     }
 
     // The choices of the filters follow what there is
@@ -115,7 +131,6 @@ export class LibraryPage extends Page {
             if ([...field.options].some((option) => option.value === kept[key])) field.value = kept[key];
         };
         select('base', t('library.allModels'), choicesOf(items, (item) => (item.base ? [item.base] : [])));
-        select('folder', t('library.allFolders'), choicesOf(items, (item) => [item.folder]));
         select('tag', t('library.allTags'), commonTags(items));
         $('shelfSearch').value = kept.query;
         $('librarySort').value = kept.sort;
@@ -127,7 +142,8 @@ export class LibraryPage extends Page {
         const { items } = lora;
         this.#offer(items);
         const filters = Object.fromEntries(Object.entries(FILTERS).map(([key, id]) => [key, $(id).value]));
-        const shown = libraryView(items, { ...filters, favorite: $('libraryFavorite').checked });
+        this.#drawFolders(items);
+        const shown = libraryView(items, { ...filters, folder: this.values.shelf.folder, favorite: $('libraryFavorite').checked });
         const used = new Set(this.values.loras.map((each) => each.name));
         $('libraryCards').replaceChildren(...shown.map((item) => {
             const cell = element('div', { className: 'library-cell' });
@@ -139,6 +155,11 @@ export class LibraryPage extends Page {
             add.className = 'library-add';
             add.title = on ? t('lora.removeFromGen') : t('lora.addToGen');
             add.setAttribute('aria-pressed', on);
+            // A card is dragged to a folder of the tree
+            cell.draggable = true;
+            cell.addEventListener('dragstart', (event) => event.dataTransfer.setData(DRAGGED, item.file));
+            const picture = card.querySelector('img');
+            if (picture) picture.draggable = false;
             cell.append(card, add);
             return cell;
         }));
@@ -150,6 +171,94 @@ export class LibraryPage extends Page {
     #markOpen() {
         const open = $('loraCard').hidden ? null : this.#card.name;
         for (const cell of $('libraryCards').children) cell.classList.toggle('open', cell.dataset.name === open);
+    }
+
+    // ---- folders
+
+    #drawFolders(items) {
+        const tree = folderTree(this.#roots.flatMap((each) => each.folders), items);
+        const find = (node, path) => (node.path === path ? node : node.children.map((each) => find(each, path)).find(Boolean));
+        const { shelf } = this.values;
+        // A folder kept from before may be gone; until the server has told of the folders, it may be an empty one
+        if (shelf.folder !== '*' && this.#roots.length && !find(tree, shelf.folder)) shelf.folder = '*';
+        const chosen = shelf.folder;
+        drawFolders($('folderTree'), tree, {
+            chosen,
+            closed: this.values.shelfClosed,
+            onChoose: (path) => {
+                shelf.folder = path;
+                this.studio.settings.store();
+                this.#draw();
+            },
+            onFold: () => {
+                this.studio.settings.store();
+                this.#draw();
+            },
+            onDrop: (file, path) => this.#move(file, path),
+        });
+        const picked = chosen !== '*' && chosen !== '' && find(tree, chosen);
+        $('folderRemove').hidden = !picked || picked.count > 0 || picked.children.length > 0;
+        $('folderRoot').hidden = this.#roots.length < 2;
+    }
+
+    // Where a new folder goes: into the chosen one, else into the root
+    #parent() {
+        const { folder } = this.values.shelf;
+        return folder === '*' ? '' : folder;
+    }
+
+    async #makeFolder() {
+        const name = $('folderName').value.trim();
+        if (!name) return;
+        const parent = this.#parent();
+        const root = parent ? this.#roots.find((each) => each.folders.includes(parent))?.root : $('folderRoot').value;
+        try {
+            this.values.shelf.folder = await loraServer.makeFolder(root, parent, name);
+        } catch (error) {
+            $('folderNote').textContent = error.message;
+            return;
+        }
+        const folded = this.values.shelfClosed.indexOf(parent);
+        if (folded >= 0) this.values.shelfClosed.splice(folded, 1);
+        this.studio.settings.store();
+        $('folderName').value = '';
+        $('folderNote').textContent = '';
+        await this.#loadFolders();
+    }
+
+    async #removeFolder() {
+        if (!confirmed($('folderRemove'), t('common.confirmDelete'))) return;
+        const { folder } = this.values.shelf;
+        try {
+            await loraServer.dropFolder(folder);
+        } catch (error) {
+            $('folderNote').textContent = error.message;
+            return;
+        }
+        this.values.shelf.folder = folder.slice(0, Math.max(folder.lastIndexOf('/'), 0));
+        this.studio.settings.store();
+        $('folderNote').textContent = '';
+        await this.#loadFolders();
+    }
+
+    // Moves a LoRA into `folder` of the root it lies in; the choices of the studio follow
+    async #move(file, folder) {
+        const item = this.studio.lora.items.find((each) => each.file === file);
+        if (!item || item.folder === folder) return;
+        const open = !$('loraCard').hidden && this.#card.name === item.name;
+        let name;
+        try {
+            ({ name } = await loraServer.move(file, null, folder));
+        } catch (error) {
+            $('folderNote').textContent = error.message;
+            return;
+        }
+        repoint(this.values, item.name, name);
+        this.studio.settings.store();
+        $('folderNote').textContent = t('library.moved', { title: item.title, folder: folder || t('library.rootFolder') });
+        await this.studio.page('generate').reloadLoras();
+        if (open) await this.#card.show(name);
+        await this.#loadFolders();
     }
 
     // ---- downloading
@@ -270,7 +379,8 @@ export class LibraryPage extends Page {
         if (finished.length) {
             finished.forEach((job) => this.#done.add(job.id));
             await this.studio.lora.refresh().catch(() => {});
-            this.#draw();
+            // A download may have made its folder
+            await this.#loadFolders();
         }
         if (jobs.some(running)) this.#timer = setTimeout(() => this.#poll(), POLL_MS);
     }

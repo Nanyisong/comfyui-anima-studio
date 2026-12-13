@@ -26,6 +26,8 @@ export const loraServer = {
     hasKey: () => get('/key').then((data) => data.set),
     setKey: (key) => post('/key', { key }).then((data) => data.set),
     folders: () => get('/folders').then((data) => data.roots),
+    makeFolder: (root, parent, name) => post('/make-folder', { root, parent, name }).then((data) => data.folder),
+    dropFolder: (folder) => post('/drop-folder', { folder }),
     resolve: (url) => post('/resolve', { url }),
     download: (version, root, folder) => post('/download', { version, root, folder }),
     downloads: () => get('/downloads').then((data) => data.jobs),

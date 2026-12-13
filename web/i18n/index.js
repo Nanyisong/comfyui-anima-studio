@@ -76,7 +76,8 @@ export async function setup(chosen) {
         // The page is served without the server part: the two that come with it
     }
     const code = pickLanguage(chosen, languages.map((each) => each.code), navigator.languages ?? [navigator.language]);
-    const load = async (name) => (await fetch(`${base}/${name}.json`)).json();
+    // Asked anew each time (ComfyUI lets a browser keep .json), or an update shows keys for texts
+    const load = async (name) => (await fetch(`${base}/${name}.json`, { cache: 'no-cache' })).json();
     const [own, english] = await Promise.all([load(code), code === FALLBACK ? null : load(FALLBACK)]);
     offered = languages;
     install(code, own, english ?? own);

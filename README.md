@@ -68,8 +68,12 @@ The model files below, except the VACE weights and the describer, can be downloa
 
 LoRAs are listed by the studio itself from the folders ComfyUI knows. Titles, trigger words,
 strengths and previews are read from `name.metadata.json` and the picture beside each file, as
-Lora Manager writes them. Lora Manager is not needed; if it stays installed, change a LoRA in
-one of the two, not in both.
+Lora Manager writes them. A LoRA with no base model written there takes it from its folder
+(`Anima`, `Illustrious`, `Pony`). Lora Manager is not needed; if it stays installed, change a
+LoRA in one of the two, not in both.
+
+The library shows the folders as a tree. New ones are made under it, a card dragged onto a
+folder moves there with its files, and an empty folder can be deleted.
 
 A card shows what is known of a LoRA and changes it, and gives the examples from Civitai and
 the studio's own pictures made with it. You can download by links (the versions are chosen,

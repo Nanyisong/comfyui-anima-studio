@@ -1,8 +1,11 @@
 // The runs of this tab: queueing them, following them and taking them back. What a
 // finished run means is told by whoever listens.
 
+import { newId } from '../core/id.js';
 import { addPending, loadPending, removePending } from './pending.js';
 import { t } from '../i18n/index.js';
+import { locateLoaders } from '../pipelines/pipeline.js';
+import { presence } from './presence.js';
 
 // Catches up on runs whose events were lost
 const COLLECT_MS = 10000;
@@ -19,8 +22,8 @@ export class Runs {
     constructor(api, listener) {
         this.api = api;
         this.listener = listener;
-        // Held while the tab lives: what a closed tab has queued is free to be taken over
-        navigator.locks?.request(`anima-studio:${api.clientId}`, () => new Promise(() => {}));
+        // What a closed tab has queued is free to be taken over
+        this.openTabs = presence(api.clientId);
     }
 
     follow() {
@@ -30,9 +33,11 @@ export class Runs {
 
     // The waiting runs of this tab and of tabs that are gone
     async #own() {
-        const held = new Set((await navigator.locks?.query())?.held.map((lock) => lock.name));
+        const others = Object.values(loadPending()).some(({ owner }) => owner && owner !== this.api.clientId);
+        // Read after the answers: a run may have been queued or finished meanwhile
+        const open = others ? await this.openTabs() : () => false;
         return Object.entries(loadPending())
-            .filter(([, { owner }]) => !owner || owner === this.api.clientId || !held.has(`anima-studio:${owner}`));
+            .filter(([, { owner }]) => !owner || owner === this.api.clientId || !open(owner));
     }
 
     async #idsOf(which) {
@@ -43,7 +48,8 @@ export class Runs {
     // not pictures of the gallery, where the result goes. False if ComfyUI refused it
     async send(pipeline, snapshot) {
         // Our own id, so that events of an instantly finished run are not missed
-        const id = crypto.randomUUID();
+        const id = newId();
+        locateLoaders(pipeline.graph, this.listed?.());
         addPending(id, { kind: pipeline.kind, ...snapshot, stages: pipeline.stages, owner: this.api.clientId });
         this.#posting.add(id);
         try {

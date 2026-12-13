@@ -7,15 +7,39 @@ const ORDERS = {
     size: (a, b) => b.size - a.size,
 };
 
-// The folder '*' is every folder, '' the root itself
+// The folder '*' is every folder, '' the root itself, any other one with all inside it
 export function libraryView(items, { query = '', base = '', folder = '*', tag = '', favorite = false, sort = 'title' }) {
     const words = query.toLowerCase().split(/\s+/).filter(Boolean);
     return items.filter((item) => {
-        if ((base && item.base !== base) || (folder !== '*' && item.folder !== folder)) return false;
+        if ((base && item.base !== base) || (folder !== '*' && !inFolder(item, folder))) return false;
         if ((tag && !item.tags.includes(tag)) || (favorite && !item.favorite)) return false;
         const text = [item.name, item.title, ...item.tags, ...item.words].join('\n').toLowerCase();
         return words.every((word) => text.includes(word));
     }).sort(ORDERS[sort] ?? ORDERS.title);
+}
+
+const inFolder = (item, folder) => item.folder === folder || (folder !== '' && item.folder.startsWith(`${folder}/`));
+
+// The folders as a tree, empty ones too: `paths` are those on the disk. `count` is how
+// many LoRAs lie in a folder and inside it
+export function folderTree(paths, items) {
+    const root = { path: '', name: '', count: items.length, children: [] };
+    const known = new Map([['', root]]);
+    const node = (path) => {
+        if (known.has(path)) return known.get(path);
+        const cut = path.lastIndexOf('/');
+        const made = { path, name: path.slice(cut + 1), count: 0, children: [] };
+        known.set(path, made);
+        node(path.slice(0, Math.max(cut, 0))).children.push(made);
+        return made;
+    };
+    for (const path of paths) node(path);
+    for (const item of items) {
+        const pieces = item.folder ? item.folder.split('/') : [];
+        pieces.forEach((_, i) => node(pieces.slice(0, i + 1).join('/')).count++);
+    }
+    for (const each of known.values()) each.children.sort((a, b) => a.name.localeCompare(b.name));
+    return root;
 }
 
 // The links typed or pasted: whatever starts like an address, each once

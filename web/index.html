@@ -323,10 +323,7 @@
         </div>
         <div class="tab" id="tabLibrary" hidden>
             <input type="search" id="shelfSearch" data-i18n-placeholder="library.searchHint" data-i18n-label="library.search">
-            <div class="row">
-                <label><span data-i18n="common.model"></span><select id="libraryBase"></select></label>
-                <label><span data-i18n="library.folder"></span><select id="libraryFolder" data-all="*"></select></label>
-            </div>
+            <label><span data-i18n="common.model"></span><select id="libraryBase"></select></label>
             <div class="row">
                 <label><span data-i18n="library.tag"></span><select id="libraryTag"></select></label>
                 <label><span data-i18n="library.sort"></span><select id="librarySort">
@@ -337,6 +334,17 @@
             </div>
             <label class="check"><input type="checkbox" id="libraryFavorite"> <span data-i18n="library.favorite"></span></label>
             <p class="hint" id="shelfCount"></p>
+            <div id="folderBlock">
+                <span data-i18n="library.folder"></span>
+                <div id="folderTree"></div>
+                <select id="folderRoot" data-i18n-label="download.root" hidden></select>
+                <div class="row">
+                    <input type="text" id="folderName" data-i18n-placeholder="library.newFolder" data-i18n-label="library.newFolder">
+                    <button type="button" id="folderCreate" data-i18n="library.createFolder"></button>
+                </div>
+                <button type="button" id="folderRemove" class="danger" data-i18n="library.removeFolder" hidden></button>
+                <p class="hint" id="folderNote" role="status"></p>
+            </div>
             <details id="downloadBlock">
                 <summary data-i18n="download.title"></summary>
                 <textarea id="downloadUrl" rows="3" data-i18n-placeholder="download.urlHint" data-i18n-label="download.urls"></textarea>

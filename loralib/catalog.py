@@ -18,6 +18,8 @@ from . import sidecar
 
 TRASH = "_anima_trash"
 PREVIEW_WIDTH = 600
+# A folder that names its base model, as "Anima" or "Old - Anima" do and "animals" does not
+FOLDER_BASES = {base: re.compile(rf"(?<![a-z]){base}(?![a-z])", re.IGNORECASE) for base in ("Anima", "Illustrious", "Pony")}
 # What was read of a LoRA by its file, read again only when its metadata changes
 read_before = {}
 
@@ -88,6 +90,19 @@ def name_of(file):
     return name[: name.rfind(".")]
 
 
+def base_of(data, folder):
+    """The base model written beside a LoRA; without one, the one its folders name."""
+    written = data.get("base_model")
+    if written and written != "Unknown":
+        return written
+    # The folder closest to the file says the most
+    for part in reversed(folder.split("/")):
+        for base, named in FOLDER_BASES.items():
+            if named.search(part):
+                return base
+    return ""
+
+
 def describe(file, path):
     """One LoRA of the list; `file` is its name as ComfyUI has it."""
     name = name_of(file)
@@ -107,7 +122,7 @@ def describe(file, path):
         "file": file,
         "folder": folder,
         "title": data.get("model_name") or stem,
-        "base": data.get("base_model") or "",
+        "base": base_of(data, folder),
         "tags": data.get("tags") or [],
         "words": words_of(data),
         "strength": strength,

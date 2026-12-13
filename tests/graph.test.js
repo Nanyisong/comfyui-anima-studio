@@ -29,6 +29,7 @@ import { generationParams } from '../web/pages/generate.js';
 import { inpaintParams } from '../web/pages/inpaint.js';
 import { upscaleParams } from '../web/pages/upscale.js';
 import { DetailPipeline, FindPipeline, InpaintPipeline, UpscalePipeline } from '../web/pipelines/rework.js';
+import { locateLoaders } from '../web/pipelines/pipeline.js';
 import { imageSize, resolution, upscaledSize } from '../web/pipelines/size.js';
 
 // The graphs as the pages make them: the values of a run through the page's parameters
@@ -613,4 +614,13 @@ test('leaves a choice between ten or more to chance', () => {
     const deck = {};
     expander({ ten: Array.from({ length: 10 }, (_, index) => `v${index}`).join('\n') }, 1, deck)('{ten} {a|b|c}');
     assert.deepEqual(Object.keys(deck), ['a|b|c']);
+});
+
+test('gives a loader the name ComfyUI lists the file by', () => {
+    const graph = {
+        clip: { class_type: 'CLIPLoader', inputs: { clip_name: 'qwen.safetensors' } },
+        vae: { class_type: 'VAELoader', inputs: { vae_name: 'vae.safetensors' } },
+    };
+    locateLoaders(graph, { clipFiles: ['anima\\qwen.safetensors'], vaeFiles: ['vae.safetensors', 'old/vae.safetensors'] });
+    assert.deepEqual([graph.clip.inputs.clip_name, graph.vae.inputs.vae_name], ['anima\\qwen.safetensors', 'vae.safetensors']);
 });

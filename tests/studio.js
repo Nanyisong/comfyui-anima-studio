@@ -1,6 +1,7 @@
 // A studio for the tests of the pages: real settings, and runs that are only written down.
 
 import { fakeElement } from './browser.js';
+import { LoraCatalog } from '../web/lora/catalog.js';
 import { Settings } from '../web/core/settings.js';
 import { snapshotOf } from '../web/data/snapshot.js';
 import { expandSettings } from '../web/data/templates.js';
@@ -26,6 +27,7 @@ export function fakeStudio(values = {}) {
                 return `run-${studio.sent.length}`;
             },
         },
+        lora: new LoraCatalog(),
         capabilities: { finder: 'sam3' },
         templateProblem: () => null,
         fill: (seed) => expandSettings(settings.values, studio.lists, seed),

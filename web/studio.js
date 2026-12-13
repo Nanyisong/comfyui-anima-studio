@@ -15,6 +15,7 @@ import { fetchTags } from './comfy/library.js';
 import { Runs } from './comfy/runs.js';
 import { $ } from './core/dom.js';
 import { SettingsForm } from './core/form.js';
+import { newId } from './core/id.js';
 import { allowNotices } from './core/notify.js';
 import { Settings } from './core/settings.js';
 import { snapshotOf } from './data/snapshot.js';
@@ -40,7 +41,7 @@ const SESSION_KEY = 'anima_studio';
 
 // Kept over a reload, so that progress of the running generation keeps arriving
 function tabId() {
-    const id = sessionStorage.getItem(SESSION_KEY) ?? crypto.randomUUID();
+    const id = sessionStorage.getItem(SESSION_KEY) ?? newId();
     sessionStorage.setItem(SESSION_KEY, id);
     return id;
 }
@@ -57,6 +58,7 @@ export class Studio {
         this.lora.onCard = (name) => this.page('library').windowCard(name);
         this.reports = new RunReports(this);
         this.runs = new Runs(this.api, this.reports);
+        this.runs.listed = () => this.capabilities;
         this.stage = initStage();
         this.capabilities = {};
         this.queue = null;

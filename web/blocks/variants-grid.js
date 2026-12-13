@@ -1,6 +1,7 @@
 // A grid of variants of one setting: one picture for each value.
 
 import { $ } from '../core/dom.js';
+import { newId } from '../core/id.js';
 import { gridParams, gridTitle, variants } from '../data/variants.js';
 import { initGridView } from './compare.js';
 import { t } from '../i18n/index.js';
@@ -55,7 +56,7 @@ export class VariantsGrid {
             return;
         }
         fields.seed.value = seed;
-        const id = crypto.randomUUID();
+        const id = newId();
         values.grid = { id, title: gridTitle(fields.gridParam.value), cells: list.map(({ label }) => ({ label })) };
         studio.save();
         this.#view.render();

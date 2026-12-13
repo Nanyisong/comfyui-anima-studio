@@ -57,7 +57,8 @@ test('applies only known settings of the right kind, with a size the fields hold
     assert.equal(values.full.steps, 12);
     assert.notEqual(values.prompt, 5);
     assert.equal('nonsense' in values, false);
-    assert.deepEqual(values.loras, [{ name: 'a' }]);
+    // Half of an entry, as a picture tells it, is made whole
+    assert.deepEqual(values.loras, [{ name: 'a', title: 'a', words: [], preview: '', nsfwLevel: 0, strength: 1, clipStrength: 1, active: true }]);
 });
 
 test('reworks a picture with the prompt of its own tab', async () => {

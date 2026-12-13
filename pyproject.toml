@@ -1,7 +1,7 @@
 [project]
 name = "comfyui-anima-studio"
 description = "A control page for generating with Anima models: prompts and lists, LoRA library, detailer, inpaint, upscale. Russian and English."
-version = "0.1.1"
+version = "0.1.2"
 license = { file = "LICENSE" }
 readme = "README.md"
 requires-python = ">=3.10"

@@ -5,6 +5,7 @@ import { initCheckView } from '../blocks/check-view.js';
 import { initLists } from '../blocks/lists-editor.js';
 import { imageUrl } from '../comfy/api.js';
 import { $ } from '../core/dom.js';
+import { newId } from '../core/id.js';
 import { checkPage, isStyleList, STYLE_PROMPT } from '../data/check.js';
 import { appendPrompt } from '../data/prompt.js';
 import { expandSettings, linesOf } from '../data/templates.js';
@@ -128,7 +129,7 @@ export class ListsPage extends Page {
         const calledOff = () => round !== this.#round || stopped();
         // What still waits from an earlier page is of no use now
         await studio.runs.takeBackWhere((run) => run.check);
-        const id = crypto.randomUUID();
+        const id = newId();
         values.check = { ...state, id, cells: runs.map(({ cell }) => ({ ...cell })) };
         studio.settings.store();
         this.#view.render();

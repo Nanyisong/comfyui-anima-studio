@@ -21,6 +21,8 @@ export const DEFAULTS = {
     blurPreviews: true,
     // What the searches of LoRAs were left at: the library, the comparing, the generation
     shelf: { query: '', base: '', folder: '*', tag: '', sort: 'title', favorite: false },
+    // The folded folders of the tree of the library
+    shelfClosed: [],
     labFilter: { query: '', folder: '*' },
     pickerFilter: { query: '', anima: true },
     // Blocks the user has opened or closed, and whether the queue is out

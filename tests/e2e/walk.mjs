@@ -153,7 +153,7 @@ function answer(url, request) {
 
 // ---------------- the browser ----------------
 const edge = spawn(BROWSER,
-    ['--headless=new', '--remote-debugging-port=9333', `--user-data-dir=${dir}/edge`, 'about:blank']);
+    ['--headless=new', '--disable-extensions', '--disable-component-extensions-with-background-pages', '--remote-debugging-port=9333', `--user-data-dir=${dir}/edge`, 'about:blank']);
 await sleep(3000);
 const [page] = (await (await fetch('http://127.0.0.1:9333/json')).json()).filter((item) => item.type === 'page');
 const socket = new WebSocket(page.webSocketDebuggerUrl);
