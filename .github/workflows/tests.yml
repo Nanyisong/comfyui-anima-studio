@@ -22,5 +22,7 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install aiohttp pillow
+      # The regions tests work on tensors; the build for the processor is enough
+      - run: pip install torch --index-url https://download.pytorch.org/whl/cpu
       # The tests import the package under the name "studio", as the folder may be called anything
       - run: python -m unittest discover -s tests
