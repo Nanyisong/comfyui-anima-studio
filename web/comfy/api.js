@@ -43,7 +43,8 @@ export class ComfyApi {
     // The values ComfyUI offers for an input of a node; throws if there is no such node
     async options(nodeClass, input) {
         const info = await (await fetch(`/object_info/${encodeURIComponent(nodeClass)}`)).json();
-        const spec = info[nodeClass].input.required[input];
+        const { required, optional } = info[nodeClass].input;
+        const spec = { ...required, ...optional }[input];
         return Array.isArray(spec[0]) ? spec[0] : spec[1].options;
     }
 

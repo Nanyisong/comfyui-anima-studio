@@ -137,7 +137,7 @@ export class ListsPage extends Page {
         for (const [index, { cell, prompt, loras }] of runs.entries()) {
             const pipeline = new GenerationPipeline(generationParams({
                 ...values, ...used, prompt, loras, ratio: '2:3', megapixels: 0.6,
-                controlOn: false, autoDetail: false, autoUpscale: false,
+                regionsOn: false, controlOn: false, refOn: false, autoDetail: false, autoUpscale: false,
             })).previewOnly();
             if (!await studio.runs.sendUnless(calledOff, pipeline, { check: { id, index }, kind: t('kind.check'), prompt: cell.label })) return;
             studio.status(t('queue.queued'));

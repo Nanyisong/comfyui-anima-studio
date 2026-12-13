@@ -6,7 +6,7 @@ from pathlib import Path
 from aiohttp import web
 from server import PromptServer
 
-from . import detail, library, tagger
+from . import detail, library, regions, tagger
 from .components import routes as component_routes
 from .loralib import routes as lora_routes
 
@@ -38,6 +38,6 @@ async def anima_studio_tags(request):
 
 PromptServer.instance.app.router.add_static("/anima-studio/static", WEB)
 
-NODE_CLASS_MAPPINGS = {**detail.NODE_CLASS_MAPPINGS, **tagger.NODE_CLASS_MAPPINGS}
+NODE_CLASS_MAPPINGS = {**detail.NODE_CLASS_MAPPINGS, **regions.NODE_CLASS_MAPPINGS, **tagger.NODE_CLASS_MAPPINGS}
 NODE_DISPLAY_NAME_MAPPINGS = {**detail.NODE_DISPLAY_NAME_MAPPINGS, **tagger.NODE_DISPLAY_NAME_MAPPINGS}
 __all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS"]

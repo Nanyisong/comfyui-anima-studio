@@ -2,13 +2,15 @@
 // What is off is kept as a list of ids in the setting `off`.
 
 // The pages that can go; the generation page is what the studio is for
-export const PAGES = ['upscale', 'detail', 'inpaint', 'caption', 'file', 'lists', 'library', 'lora'];
+export const PAGES = ['canvas', 'i2i', 'upscale', 'detail', 'inpaint', 'caption', 'file', 'lists', 'library', 'lora'];
 
 // A block of the generation page and the switch that makes it work: off, it does not work
 export const BLOCKS = {
     loras: 'lorasOn',
     turboBlock: 'turbo',
+    regionsBlock: 'regionsOn',
     controlBlock: 'controlOn',
+    referenceBlock: 'refOn',
     autoDetailBlock: 'autoDetail',
     autoUpscaleBlock: 'autoUpscale',
     gridBlock: 'gridOn',

@@ -327,7 +327,7 @@ export class LoraPage extends Page {
                     loras: cell.loras.map((each) => ({ ...each, file: studio.lora.fileOf(each.name) })),
                     prompt: state.result.rows[rowIndex].cells[index].prompt,
                     negative: expander(lists, seed)(negative),
-                    controlOn: false, autoDetail: false, autoUpscale: false,
+                    regionsOn: false, controlOn: false, refOn: false, autoDetail: false, autoUpscale: false,
                 })).previewOnly();
                 const label = row.lora?.name ?? t('lab.noLora');
                 const snapshot = { lab: { id, row: rowIndex, index }, kind: t('kind.labCheck'), prompt: label };

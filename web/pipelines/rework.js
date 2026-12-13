@@ -15,6 +15,18 @@ export class UpscalePipeline extends Pipeline {
     }
 }
 
+// A new picture over a ready one: it is scaled to the size and drawn again with this strength
+export class I2iPipeline extends Pipeline {
+    static kind = t('nav.i2i');
+
+    constructor({ run, image, size, denoise }) {
+        super();
+        const source = this.add('source', 'LoadImage', { image });
+        const redraw = { size, redraw: true, denoise, steps: run.steps, crop: 'center' };
+        this.save(this.enlarge(source, redraw, run, () => this.modelChain(run, run.prompt)), 'AnimaStudio_i2i');
+    }
+}
+
 // Finds the places on a picture and redraws each of them in a large size
 export class DetailPipeline extends Pipeline {
     static kind = t('nav.detail');
@@ -44,6 +56,28 @@ export class InpaintPipeline extends Pipeline {
         const masks = this.add('mask', 'ImageToMask', { image: painted, channel: 'red' });
         const pixels = this.redrawPlaces('inpaint', run, { image: source, masks, model, denoise }, { context, inpaint_weights: weights });
         this.save(pixels, 'AnimaStudio_inpaint');
+    }
+}
+
+// A step of the canvas goes to the gallery as it is
+export class SavePipeline extends Pipeline {
+    static kind = t('common.save');
+
+    constructor({ image }) {
+        super();
+        this.save(this.add('source', 'LoadImage', { image }), 'AnimaStudio_canvas');
+    }
+}
+
+// A mask of all that the words name, as a white on black picture
+export class WordMaskPipeline extends Pipeline {
+    static kind = t('stage.find');
+
+    constructor({ image, finder, targets, threshold }) {
+        super();
+        const source = this.add('source', 'LoadImage', { image });
+        const mask = this.findPlaces(source, { finder, targets, threshold }, { individual_masks: false });
+        this.save(this.add('painted', 'MaskToImage', { mask }), 'AnimaStudio_mask').previewOnly();
     }
 }
 

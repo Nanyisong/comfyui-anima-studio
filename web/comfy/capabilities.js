@@ -1,5 +1,10 @@
+import { MAX_BLOCKS } from '../data/layout.js';
+
 // What this ComfyUI can do: the models and nodes it has. A missing one is an empty
 // list or name, and the page that needs it says so.
+
+// The number after the `v` of a file name, 0 without one
+const version = (name) => Number(/_v(\d+)/i.exec(name)?.[1] ?? 0);
 
 export async function discover(api) {
     const offered = (nodeClass, input) => api.options(nodeClass, input).catch(() => []);
@@ -23,6 +28,11 @@ export async function discover(api) {
     // Told apart by the name; the newest comes last
     const inpaintWeights = lllite.filter((name) => /anima.*inpaint/i.test(name)).sort().pop() ?? '';
 
+    // Its newest inputs: a ComfyUI not restarted since an update has a node that would leave
+    // further regions or the close contact out without a word
+    const hasRegionsNode = await has('AnimaStudioRegions', `text_${MAX_BLOCKS}`)
+        && await has('AnimaStudioRegions', 'close_contact');
+
     const vaeFiles = await offered('VAELoader', 'vae_name');
     const [tagger = ''] = await offered('AnimaStudioTagger', 'model');
     const encoders = await offered('CLIPLoader', 'clip_name');
@@ -45,7 +55,11 @@ export async function discover(api) {
         samplers,
         schedulers,
         controlWeights,
+        // The character adapter of ComfyUI-Anima-Ref-Adapter, the newest version
+        refWeights: (await offered('AnimaRefAdapter', 'lora_name'))
+            .filter((name) => /anima_ref_adapter/i.test(name) && loraFiles.includes(name)).sort((a, b) => version(a) - version(b)).pop() ?? '',
         inpaintWeights,
+        hasRegionsNode,
         tagger,
         describer,
         hasStudioNode,

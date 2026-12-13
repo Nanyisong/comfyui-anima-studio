@@ -59,6 +59,18 @@ export const DEFAULTS = {
     autoUpscale: false,
 
     // ControlNet
+    // The character reference: its pictures and how hard they pull; the weights are found at start
+    refOn: false,
+    refImage: null,
+    refImage2: null,
+    refStrength: 1,
+    refGuidance: 1,
+    refModel: '',
+    // Regions: rectangles of the picture, each with a text of its own
+    regionsOn: false,
+    regions: [],
+    regionsSoft: false,
+    regionsClose: false,
     controlOn: false,
     controlImage: null,
     controlMatch: true,
@@ -81,6 +93,12 @@ export const DEFAULTS = {
     grid: null,
 
     // The tabs that rework a picture keep counts of their own
+    i2iImage: null,
+    i2iPrompt: '',
+    i2iDenoise: 0.6,
+    // 'picture' keeps its proportions, 'generation' takes the size set there
+    i2iSize: 'picture',
+    i2iRuns: 1,
     upscaleImage: null,
     upscaleFactor: 2,
     upscaleModel: '',
@@ -116,6 +134,45 @@ export const DEFAULTS = {
     inpaintMode: 'mask',
     inpaintColor: '#d03040',
     inpaintRuns: 1,
+
+    // The canvas: the picture as it is now, the steps it went through, what waits to be kept
+    canvasImage: null,
+    canvasSteps: [],
+    canvasAt: 0,
+    canvasVariants: [],
+    canvasPicked: 0,
+    canvasStrokes: [],
+    // What the mask of the canvas is looked for by
+    canvasWords: '',
+    // Works that were closed or replaced, the latest first, to go back to
+    canvasClosed: [],
+    canvasTool: 'mask',
+    canvasPrompt: '',
+    canvasDenoise: 0.75,
+    canvasRectDenoise: 0.45,
+    canvasI2iDenoise: 0.6,
+    canvasContext: 2,
+    canvasI2iFactor: 1,
+    canvasUpscaleModel: '',
+    canvasGuide: true,
+    canvasBrush: 60,
+    canvasAlpha: 1,
+    canvasSoft: 0,
+    canvasColor: '#d03040',
+    canvasRuns: 1,
+    canvasGrow: { left: 0, top: 0, right: 0, bottom: 0 },
+    canvasRatio: '',
+    canvasExtendDenoise: 1,
+    canvasFound: null,
+    canvasFace: true,
+    canvasHand: false,
+    canvasOwn: '',
+    canvasThreshold: 0.5,
+    canvasPlacesDenoise: 0.4,
+    // What the sketch leads: only the painted place, or the whole picture by colours or lines
+    canvasFollow: 'patch',
+    canvasFollowDenoise: 0.8,
+    canvasLineStrength: 0.7,
 
     captionImage: null,
     captionMode: 'tags',

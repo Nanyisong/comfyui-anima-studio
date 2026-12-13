@@ -31,6 +31,14 @@ The bar on the left has sections; a name unfolds its pages.
 - **Generation**: prompt, size, seed, model, Turbo, presets, ControlNet, a grid of variants of
   one setting. The detailer and upscale can run after every picture, and *Repeat* keeps
   generating.
+  **Regional Prompter**: draw boxes and write what is in each. **Character reference**: draws the
+  character of a picture, or two of two, in a new scene.
+- **Canvas**: one picture worked on in steps. Redraw what is painted (the mask can also be
+  chosen by words), a rectangle or the whole picture, draw from a colour sketch (over a picture
+  or on a white sheet), extend the frame, redraw faces and hands. Every step gives variants to
+  choose from, with history and a before/after curtain. Variants and steps are temporary files
+  of ComfyUI and are gone after its restart: *Save* puts the picture into the gallery.
+- **img2img**: a new picture over a ready one.
 - **Detailer**: finds faces, hands or anything named and redraws each place in a large size.
 - **Inpaint**: redraws what is painted over; a colour sketch can be painted and redrawn.
 - **Upscale**: enlarges a picture and redraws its details in tiled VAE passes.
@@ -44,7 +52,7 @@ The bar on the left has sections; a name unfolds its pages.
   the loaders, the components, and switches for the pages and blocks you do not use.
 
 The edges of the columns can be dragged; a double press gives the width back. Several tabs of
-the studio share the settings. Ctrl+Enter starts the open page.
+the studio share the settings. Ctrl+Enter starts the open page, Ctrl+V pastes a copied picture wherever one is chosen.
 
 ## What each feature needs
 
@@ -56,6 +64,10 @@ The model files below, except the VACE weights and the describer, can be downloa
 | Feature | Needs |
 | --- | --- |
 | ControlNet | ComfyUI-Anima-LLLite nodes and Anima LLLite weights |
+| Regional Prompter: rectangles with a text each, drawn inside them | nothing |
+| Character reference | [ComfyUI-Anima-Ref-Adapter](https://github.com/ElectronGirl/ComfyUI-Anima-Ref-Adapter) nodes and `anima_ref_adapter_v2_r64.safetensors` from [ElectronGirl/anima-ref-adapter](https://huggingface.co/ElectronGirl/anima-ref-adapter) in `models/loras` (the weights are non-commercial) |
+| Canvas: mask by words and redrawing of faces and hands | the SAM3 file of the detailer |
+| Canvas: a sketch followed by its lines | an Anima LLLite ControlNet and the LLLite nodes |
 | VACE ControlNet (experimental) | ComfyUI-Advanced-ControlNet with Anima VACE support (PineCookie's `fix/anima-vace-hardening` branch) and VACE weights, such as `TaihoC/Anima-ControlNet-VACE-Depth` or `khanghy1000/Anima-ControlNet-VACE-Canny` (the Canny weights are non-commercial) |
 | Depth maps | Depth Anything 3 in `models/geometry_estimation` |
 | Detailer | `sam3.1_multiplex_fp16.safetensors` from `Comfy-Org/sam3.1` in `models/checkpoints` |

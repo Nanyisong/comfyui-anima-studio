@@ -16,6 +16,15 @@ export class ReworkPage extends PicturePage {
         return this.studio.form.runCount();
     }
 
+    build(params) {
+        return new this.pipeline(params);
+    }
+
+    // What a run is remembered with beyond the settings
+    marks() {
+        return {};
+    }
+
     // The prompts of the tab beyond its own, which may hold templates too
     extraTexts() {
         return [];
@@ -37,11 +46,11 @@ export class ReworkPage extends PicturePage {
         for (let run = 0; run < runs; run++) {
             const seed = studio.nextSeed(base + run);
             const filled = studio.fill(seed);
-            const pipeline = new this.pipeline(this.params(studio.runValues(filled, { seed, ...extra })));
+            const pipeline = this.build(this.params(studio.runValues(filled, { seed, ...extra })));
             const used = filled[this.promptKey].trim() || filled.prompt;
             // The prompt of a rework is its own, and so is its template
             const template = templateOf({ prompt: own, negative: values.negative }, { prompt: used, negative: filled.negative });
-            const snapshot = { ...studio.snapshot(seed, filled), prompt: used, source: image.file };
+            const snapshot = { ...studio.snapshot(seed, filled), prompt: used, source: image.file, ...this.marks() };
             delete snapshot.template;
             if (!await studio.runs.sendUnless(calledOff, pipeline, { ...snapshot, ...(template && { template }) })) return;
             studio.status(t('queue.queued'));

@@ -5,11 +5,15 @@ import { fetchFile, upload, viewUrl } from '../comfy/api.js';
 import { $ } from '../core/dom.js';
 import { t } from '../i18n/index.js';
 
+// The picture among what is being pasted, null without one
+export const pastedPicture = (event) => [...event.clipboardData?.items ?? []]
+    .find((item) => item.type.startsWith('image/'))?.getAsFile() ?? null;
+
 export class ImageInput {
     // The elements are `<prefix>Drop`, `<prefix>File`, `<prefix>Preview`, `<prefix>Take`
     // and `<prefix>Remove`
     constructor(prefix, { currentResult, get, set, onError }) {
-        Object.assign(this, { get, set, onError });
+        Object.assign(this, { prefix, get, set, onError });
         this.preview = $(`${prefix}Preview`);
         this.remove = $(`${prefix}Remove`);
         const [drop, input] = [$(`${prefix}Drop`), $(`${prefix}File`)];

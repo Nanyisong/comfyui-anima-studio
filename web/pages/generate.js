@@ -1,8 +1,12 @@
 // The generation tab: the prompt, the model and the blocks around a new picture.
 
 import { ControlNetBlock, controlOf } from '../blocks/control-net.js';
+import { LayoutBlock } from '../blocks/layout.js';
+import { cleanBlocks, regionsOf } from '../data/layout.js';
 import { EndlessLoop } from '../blocks/endless.js';
+import { pastedPicture } from '../blocks/image-input.js';
 import { initPresets } from '../blocks/presets.js';
+import { ReferenceBlock, referenceOf } from '../blocks/reference.js';
 import { VariantsGrid } from '../blocks/variants-grid.js';
 import { $, fill } from '../core/dom.js';
 import { DEFAULTS, knownSettings } from '../core/settings.js';
@@ -21,10 +25,15 @@ import { t } from '../i18n/index.js';
 export function generationParams(values) {
     const size = imageSize(values);
     const [width, height] = size;
+    const regions = regionsOf(values);
     return {
         run: runOf(values),
+        regions,
+        softBorders: values.regionsSoft,
+        closeContact: values.regionsClose,
         size,
         control: controlOf(values),
+        reference: referenceOf(values),
         detail: values.autoDetail && values.finder ? {
             ...detailerOf(values),
             // The text of the places, where they have one apart from the picture's
@@ -45,7 +54,9 @@ export class GeneratePage extends Page {
 
     constructor(studio) {
         super(studio, 'generate', 'tabGenerate');
+        this.layout = new LayoutBlock(studio);
         this.control = new ControlNetBlock(studio);
+        this.reference = new ReferenceBlock(studio);
         this.grid = new VariantsGrid(studio, this);
         this.endless = new EndlessLoop(studio, this);
     }
@@ -53,7 +64,9 @@ export class GeneratePage extends Page {
     setup(capabilities) {
         const { models, loraFiles, samplers, schedulers } = capabilities;
         const { fields, values } = this.studio;
+        this.layout.setup(capabilities);
         this.control.setup(capabilities);
+        this.reference.setup(capabilities);
         if (!loraFiles.includes(values.turboLora)) values.turboLora = turboFiles(loraFiles)[0] ?? '';
         this.#loraFiles = loraFiles;
         this.#models = models;
@@ -67,7 +80,10 @@ export class GeneratePage extends Page {
     mount() {
         const { studio } = this;
         const { fields } = studio;
+        this.layout.mount();
         this.control.mount();
+        this.reference.mount();
+        document.addEventListener('paste', (event) => this.#paste(event));
         this.grid.mount();
         $('autoDetailSettings').addEventListener('click', () => studio.showTab('detail'));
         $('autoUpscaleSettings').addEventListener('click', () => studio.showTab('upscale'));
@@ -81,6 +97,22 @@ export class GeneratePage extends Page {
             studio.save();
             studio.showTab('lora');
         });
+    }
+
+    // A copied picture goes to the field under the pointer, else to the first of an open block
+    #paste(event) {
+        const file = this.values.tab === this.id && pastedPicture(event);
+        // Text copied along with a picture is meant for the text field it is pasted into
+        if (!file || (event.target?.matches?.('input, textarea') && event.clipboardData.getData('text/plain'))) return;
+        if (document.querySelector('dialog[open]')) return;
+        const open = [this.control.input, ...this.reference.inputs].filter((input) => {
+            const block = $(`${input.prefix}Drop`).closest('details');
+            return block.open && block.offsetParent;
+        });
+        const hovered = open.find((input) => ['Drop', 'Preview'].some((part) => $(input.prefix + part).matches(':hover')));
+        event.preventDefault();
+        if (!open.length) return this.studio.status(t('image.pasteNowhere'));
+        (hovered ?? open[0]).use(file, 'pasted.png');
     }
 
     // After the lists of models and LoRAs, which a preset chooses from
@@ -231,7 +263,9 @@ export class GeneratePage extends Page {
         const { values } = this;
         const { fields } = this.studio;
         this.grid.fillParams();
+        this.layout.refresh();
         this.control.refresh();
+        this.reference.refresh();
         const matching = followsControl(values);
         fields.ratio.disabled = matching;
         const custom = values.ratio === CUSTOM_RATIO && !matching;
@@ -278,7 +312,9 @@ export class GeneratePage extends Page {
         studio.form.write();
         studio.save();
         this.#loraPicker?.render();
+        this.layout.show();
         this.control.input?.show();
+        this.reference.show();
         this.#turboPicker?.select(values.turboLora);
         this.#showLoraCount();
     }
@@ -288,7 +324,7 @@ export class GeneratePage extends Page {
         this.apply({
             // Pictures made before these blocks have no setting for them
             // ...and older ones with ControlNet gave the model the picture as it was
-            controlOn: false, autoDetail: false, autoUpscale: false, controlPrepare: 'none', controlCut: 0, controlBlur: 0,
+            regionsOn: false, controlOn: false, refOn: false, autoDetail: false, autoUpscale: false, controlPrepare: 'none', controlCut: 0, controlBlur: 0,
             controlDepthSize: 1008, controlDepthNorm: 'min_max',
             ...snapshot,
             ...(snapshot.seed !== undefined && { randomSeed: false }),
@@ -300,8 +336,12 @@ export class GeneratePage extends Page {
     problem() {
         const { values } = this;
         return (values.autoDetail && !detailTargets(values) && t('gen.autoDetailEmpty'))
+            || (values.regionsOn && this.layout.missing && t('regions.missing'))
+            || (values.regionsOn && !cleanBlocks(values.regions).some((block) => block.text.trim()) && t('gen.regionsEmpty'))
             || (values.controlOn && !values.controlImage && t('gen.controlNoImage'))
-            || this.studio.templateProblem(values.prompt, values.negative, values.autoDetail && values.detailStyle,
+            || (values.refOn && !values.refImage && t('gen.refNoImage'))
+            || this.studio.templateProblem(values.prompt, values.negative,
+                ...(values.regionsOn ? cleanBlocks(values.regions).map((block) => block.text) : []), values.autoDetail && values.detailStyle,
                 values.autoUpscale && values.upscalePrompt);
     }
 

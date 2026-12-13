@@ -139,13 +139,16 @@ export function expandSettings(settings, lists, seed, decks) {
         return expanders.get(field);
     };
     // The prompt goes first: what it gets does not depend on the other fields
-    const filled = Object.fromEntries(['prompt', 'negative', 'detailStyle', 'detailPrompt', 'inpaintPrompt', 'upscalePrompt']
+    const filled = Object.fromEntries(['prompt', 'negative', 'detailStyle', 'detailPrompt', 'inpaintPrompt', 'upscalePrompt', 'i2iPrompt', 'canvasPrompt']
         .map((name) => [name, of(name)(settings[name] ?? '')]));
-    const found = settings.detailFound && {
-        ...settings.detailFound,
-        spots: settings.detailFound.spots.map((spot) => ({ ...spot, prompt: of('spots')(spot.prompt ?? '') })),
+    const spotted = (found) => found && {
+        ...found,
+        spots: found.spots.map((spot) => ({ ...spot, prompt: of('spots')(spot.prompt ?? '') })),
     };
-    return { ...settings, ...filled, detailFound: found };
+    const detailFound = spotted(settings.detailFound);
+    const canvasFound = spotted(settings.canvasFound);
+    const regions = settings.regions?.map((block) => ({ ...block, text: of('regions')(block.text ?? '') }));
+    return { ...settings, ...filled, detailFound, canvasFound, ...(regions && { regions }) };
 }
 
 // The prompts as they were written, where filling them changed something

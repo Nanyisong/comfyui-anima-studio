@@ -36,9 +36,20 @@ export class RunReports {
         const { outputs } = history;
         $('progress').hidden = true;
         // A search for places brings their bounds and a tinted picture, nothing for the history
+        // A run of the canvas brings a variant that waits to be kept, nothing for the history
+        // A search by words for the canvas brings a mask
+        if (snapshot.stencil) {
+            this.studio.page('canvas').stencil(snapshot.stencil, outputs[SAVE_NODE]?.images?.[0]);
+            return;
+        }
+        if (snapshot.canvas) {
+            this.studio.page('canvas').arrived(snapshot, outputs[SAVE_NODE]?.images?.[0]);
+            this.#ended(history.status);
+            return;
+        }
         const places = outputs.spots?.spots?.[0];
         if (places) {
-            this.studio.page('detail').found(snapshot.find, places, imageUrl(outputs.overlay.images[0]));
+            this.studio.page(snapshot.find.canvas ? 'canvas' : 'detail').found(snapshot.find, places, imageUrl(outputs.overlay.images[0]));
             return;
         }
         // A run that describes a picture brings a text instead of pictures
@@ -61,8 +72,12 @@ export class RunReports {
             this.studio.stage.result();
             if (snapshot.grid) generate.grid.arrived(snapshot.grid, { name, url: imageUrl(image), settings: snapshot, favorite: false });
         }
+        this.#ended(status, outputs.detail?.found?.[0]);
+    }
+
+    // How a run went; `found` is how many places the detailer has redrawn
+    #ended(status, found) {
         if (status.status_str === 'success') {
-            const found = outputs.detail?.found?.[0];
             this.studio.status(found === undefined ? t('reports.done')
                 : found ? t('reports.detailed', { count: found })
                     : t('reports.noSpots'));

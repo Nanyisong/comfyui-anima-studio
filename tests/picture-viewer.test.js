@@ -19,7 +19,7 @@ function setup() {
     let current = picture('a.png');
     let strip = [picture('a.png'), picture('b.png'), picture('c.png')];
     const studio = {
-        fields: { controlOn: fakeElement() },
+        fields: { controlOn: fakeElement(), refOn: fakeElement() },
         stage: { result: () => {} },
         status: () => {},
         gallery: {

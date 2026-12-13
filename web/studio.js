@@ -22,6 +22,7 @@ import { snapshotOf } from './data/snapshot.js';
 import { expandSettings, missingLists } from './data/templates.js';
 import { LoraCatalog } from './lora/catalog.js';
 import { cleanOff, pageIfOff, silence } from './data/features.js';
+import { CanvasPage } from './pages/canvas.js';
 import { CaptionPage } from './pages/caption.js';
 import { DetailPage } from './pages/detail.js';
 import { FilePage } from './pages/file.js';
@@ -32,6 +33,7 @@ import { ListsPage } from './pages/lists.js';
 import { LoraPage } from './pages/lora.js';
 import { SettingsPage } from './pages/settings.js';
 import { UpscalePage } from './pages/upscale.js';
+import { I2iPage } from './pages/i2i.js';
 import { t } from './i18n/index.js';
 
 // What the templates have dealt, kept over a reload
@@ -67,7 +69,7 @@ export class Studio {
         this.gallery = null;
         this.viewer = null;
         this.pages = [
-            new GeneratePage(this), new UpscalePage(this), new DetailPage(this), new InpaintPage(this),
+            new GeneratePage(this), new CanvasPage(this), new I2iPage(this), new UpscalePage(this), new DetailPage(this), new InpaintPage(this),
             new CaptionPage(this), new FilePage(this), new ListsPage(this), new LibraryPage(this), new LoraPage(this),
         ];
     }

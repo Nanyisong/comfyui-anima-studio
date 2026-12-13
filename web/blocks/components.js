@@ -6,13 +6,13 @@ import { componentServer } from '../comfy/components.js';
 import { t } from '../i18n/index.js';
 
 // The pages that need the models
-const WORKING = ['generate', 'upscale', 'detail', 'inpaint'];
+const WORKING = ['generate', 'canvas', 'i2i', 'upscale', 'detail', 'inpaint'];
 const POLL_MS = 1500;
 
 const sizeText = (bytes) => (bytes >= 1e9 ? `${(bytes / 1e9).toFixed(1)} ${t('unit.gb')}` : `${Math.round(bytes / 1e6)} ${t('unit.mb')}`);
 
 // The weights that do nothing without the LLLite nodes
-const LLLITE = ['control', 'inpaint'];
+const LLLITE = ['control', 'canvas', 'inpaint'];
 
 // What to say of one file now. `chosen`: another file the settings name in its place
 export function stateOf(item, job, chosen = false) {

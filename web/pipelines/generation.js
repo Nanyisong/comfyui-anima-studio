@@ -11,19 +11,55 @@ export class GenerationPipeline extends Pipeline {
         [t('nav.upscale'), ['enlarged', 'scaled', 'upscale_encoded', 'upscale_sampler', 'upscale_decode']],
     ];
 
-    constructor({ run, size, control, detail, upscale }) {
+    constructor({ run, size, regions, softBorders, closeContact, control, reference, detail, upscale }) {
         super();
         const [width, height] = size;
         const chain = this.modelChain(run, run.prompt);
         const latent = this.add('latent', 'EmptyLatentImage', { width, height, batch_size: 1 });
-        const guided = control ? this.#guide(control, size, chain) : chain;
+        // The reference is of the whole picture: the detailer and the upscale go without it
+        const drawn = reference ? { ...chain, model: this.#reference(reference, chain) } : chain;
+        // With regions the sampler reads the prompt their node has composed
+        const placed = regions && this.#place(regions, size, { prompt: run.prompt, soft_borders: softBorders, close_contact: closeContact }, drawn);
+        const drawing = placed ? { ...drawn, ...placed } : drawn;
+        const whole = placed ? { ...chain, positive: placed.positive } : chain;
+        const guided = control ? this.#guide(control, size, drawing) : drawing;
         const sampled = this.sample('sampler', run, { ...guided, latent }, 1);
         let pixels = this.add('decode', 'VAEDecode', { samples: sampled, vae: chain.vae });
         // The detailer and the upscale redraw pieces, which the control image of the
         // whole picture would not fit
-        if (detail) pixels = this.#detail(run, detail, chain, pixels);
-        if (upscale) pixels = this.#upscale(run, upscale, chain, pixels);
+        if (detail) pixels = this.#detail(run, detail, whole, pixels);
+        if (upscale) pixels = this.#upscale(run, upscale, whole, pixels);
         this.save(pixels, 'AnimaStudio');
+    }
+
+    // The model and prompt that draw in each rectangle what is written for it
+    #place(blocks, [width, height], texts, { model, clip }) {
+        const canvas = this.add('canvas_mask', 'SolidMask', { value: 0, width, height });
+        const inputs = {};
+        blocks.forEach(({ x, y, w, h, text }, index) => {
+            const number = index + 1;
+            const source = this.add(`region_box_${number}`, 'SolidMask', { value: 1, width: Math.round(w * width), height: Math.round(h * height) });
+            inputs[`mask_${number}`] = this.add(`region_mask_${number}`, 'MaskComposite', {
+                destination: canvas, source, x: Math.round(x * width), y: Math.round(y * height), operation: 'add',
+            });
+            inputs[`text_${number}`] = text;
+        });
+        const placed = this.add('regions', 'AnimaStudioRegions', { model, clip, ...texts, ...inputs });
+        return { model: placed, positive: [placed[0], 1] };
+    }
+
+    // The model that sees the reference. Two characters are read off one picture, side by side
+    #reference({ files: [first, second], model: weights, strength, guidance }, { model, vae }) {
+        let image = this.add('reference_image', 'LoadImage', { image: first });
+        if (second) {
+            const other = this.add('reference_image_2', 'LoadImage', { image: second });
+            image = this.add('references', 'ImageStitch', {
+                image1: image, image2: other, direction: 'right', match_image_size: true, spacing_width: 0, spacing_color: 'white',
+            });
+        }
+        return this.add('reference', 'AnimaRefAdapter', {
+            model, vae, image, lora_name: weights, strength, ref_guidance: guidance, correction: 'apg',
+        });
     }
 
     // The model and texts of the sampler with the control image on them
@@ -52,13 +88,13 @@ export class GenerationPipeline extends Pipeline {
         return { model: patched, positive, negative };
     }
 
-    #detail(run, detail, { model, clip }, image) {
+    #detail(run, detail, { model, clip, positive }, image) {
         const masks = this.findPlaces(image, detail);
         const pixels = this.redrawPlaces('detail', run, { image, masks, model, denoise: detail.denoise, steps: detail.steps });
+        this.graph.detail.inputs.positive = positive;
         // With a style of its own the places get their own text
         if (detail.text) {
-            const positive = this.add('detail_positive', 'CLIPTextEncode', { clip, text: detail.text });
-            this.graph.detail.inputs.positive = positive;
+            this.graph.detail.inputs.positive = this.add('detail_positive', 'CLIPTextEncode', { clip, text: detail.text });
         }
         return pixels;
     }

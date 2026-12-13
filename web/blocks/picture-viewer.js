@@ -54,6 +54,11 @@ export class PictureViewer {
         });
     }
 
+    // Before and after of any two pictures
+    compare(before, after) {
+        this.#beforeAfter.open(before, after);
+    }
+
     closeCompare() {
         if (this.#beforeAfter.shown()) this.#beforeAfter.close();
     }
@@ -87,6 +92,7 @@ export class PictureViewer {
     #suit(root, entry) {
         const item = (action) => root.querySelector(`[data-action="${action}"]`);
         item('control').disabled = this.studio.fields.controlOn.disabled;
+        item('reference').hidden = this.studio.fields.refOn.disabled;
         item('compare').hidden = !entry.settings.source;
         item('template').hidden = !entry.settings.template;
         disarm(item('delete'));
@@ -176,10 +182,16 @@ export class PictureViewer {
             favorite: (entry) => this.#favorite(entry),
             compare: (entry) => this.#compare(entry),
             delete: (entry) => this.#delete(entry),
+            i2i: taken('i2i'),
             upscale: taken('upscale'),
             detail: taken('detail'),
             inpaint: taken('inpaint'),
+            canvas: taken('canvas'),
             caption: taken('caption'),
+            reference: (entry) => {
+                studio.showTab('generate');
+                return studio.page('generate').reference.take(entry.url);
+            },
             control: (entry) => {
                 studio.showTab('generate');
                 return studio.page('generate').control.take(entry.url);

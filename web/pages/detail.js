@@ -12,12 +12,16 @@ import { t } from '../i18n/index.js';
 const PLACES = 6;
 
 // What the detector is asked to find: "face:6, hand:6"
+// The detector takes one object of a word unless told how many; a number the words
+// bring of their own is kept
+export const counted = (words, most) => words.split(',')
+    .map((word) => word.trim())
+    .filter(Boolean)
+    .map((word) => (/:\s*\d+$/.test(word) ? word : `${word}:${most}`))
+    .join(', ');
+
 export const detailTargets = ({ detailFace, detailHand, detailOwn }) =>
-    [detailFace && 'face', detailHand && 'hand', ...detailOwn.split(',')]
-        .map((target) => target && target.trim())
-        .filter(Boolean)
-        .map((target) => `${target}:${PLACES}`)
-        .join(', ');
+    counted([detailFace && 'face', detailHand && 'hand', detailOwn].filter(Boolean).join(','), PLACES);
 
 // The detailer's own words, such as a style, go before the text of every place
 export const styled = ({ detailStyle }, text) => (detailStyle?.trim() ? appendPrompt(detailStyle, text) : text);

@@ -23,6 +23,13 @@ export function snapshotOf(values, preset, seed, from) {
         controlPrepare: values.controlPrepare, controlLow: values.controlLow, controlHigh: values.controlHigh,
         controlCut: values.controlCut, controlBlur: values.controlBlur,
         controlDepthSize: values.controlDepthSize, controlDepthNorm: values.controlDepthNorm,
+        regionsOn: values.regionsOn,
+        ...(values.regionsOn && { regions: from.regions, regionsSoft: values.regionsSoft, regionsClose: values.regionsClose }),
+        refOn: values.refOn,
+        ...(values.refOn && {
+            refImage: values.refImage, refImage2: values.refImage2,
+            refStrength: values.refStrength, refGuidance: values.refGuidance,
+        }),
         autoDetail: values.autoDetail,
         autoUpscale: values.autoUpscale,
         ...(values.autoUpscale && Object.fromEntries(UPSCALE_SETTINGS.map((name) => [name, from[name]]))),

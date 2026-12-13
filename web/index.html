@@ -18,8 +18,10 @@
             <button type="button" class="section-name" data-i18n="nav.generation"></button>
             <div>
                 <button type="button" data-tab="generate" data-i18n="nav.generation"></button>
+                <button type="button" data-tab="canvas" data-i18n="nav.canvas"></button>
                 <button type="button" data-tab="detail" data-i18n="nav.detail"></button>
                 <button type="button" data-tab="inpaint" data-i18n="nav.inpaint"></button>
+                <button type="button" data-tab="i2i" data-i18n="nav.i2i"></button>
                 <button type="button" data-tab="upscale" data-i18n="nav.upscale"></button>
             </div>
         </section>
@@ -44,6 +46,16 @@
             <span id="missingText"></span>
             <button type="button" id="missingGet"></button>
             <button type="button" id="missingSee" data-i18n="components.see"></button>
+        </div>
+        <div id="canvasRail" role="radiogroup" data-i18n-label="canvas.tools">
+            <label><input type="radio" name="canvasTool" value="move"><svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3m3-3l3 3M12 21l-3-3m3 3l3-3M3 12l3-3m-3 3l3 3M21 12l-3-3m3 3l-3 3"/></svg><span data-i18n="canvas.move"></span></label>
+            <hr>
+            <label><input type="radio" name="canvasTool" value="mask"><svg viewBox="0 0 24 24"><path d="M4 20c3 0 5-1 5-4 0-2-3-2-4 0s-1 3-1 4zM9 15L19 4a1.8 1.8 0 012.5 2.5L11 17"/></svg><span data-i18n="canvas.mask"></span></label>
+            <label><input type="radio" name="canvasTool" value="sketch"><svg viewBox="0 0 24 24"><path d="M15 5l4 4L8 20H4v-4zM13 7l4 4"/></svg><span data-i18n="canvas.sketch"></span></label>
+            <label><input type="radio" name="canvasTool" value="rect"><svg viewBox="0 0 24 24"><path d="M4 6h16v12H4z"/></svg><span data-i18n="canvas.rect"></span></label>
+            <label><input type="radio" name="canvasTool" value="extend"><svg viewBox="0 0 24 24"><path d="M8 8h8v8H8zM3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5"/></svg><span data-i18n="canvas.extend"></span></label>
+            <label><input type="radio" name="canvasTool" value="places"><svg viewBox="0 0 24 24"><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4M9 10h.01M15 10h.01M9 15c1.7 1.3 4.3 1.3 6 0"/></svg><span data-i18n="canvas.places"></span></label>
+            <label><input type="radio" name="canvasTool" value="whole"><svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 16l3-4 2 2 2-3 3 5"/></svg><span data-i18n="canvas.whole"></span></label>
         </div>
         <div class="settings">
         <div class="tab" id="tabGenerate">
@@ -94,6 +106,20 @@
         <details id="turboBlock">
             <summary><input type="checkbox" name="turbo" data-i18n-label="gen.turboOn"> Turbo</summary>
             <label><span data-i18n="gen.turboStrength"></span><input type="number" name="turboStrength" step="0.05"></label>
+        </details>
+        <details id="regionsBlock">
+            <summary><input type="checkbox" name="regionsOn" data-i18n-label="regions.on"> <span data-i18n="regions.title"></span> <span class="note" id="regionsNote"></span></summary>
+            <p class="hint" id="regionsMissing" data-i18n="regions.missing" hidden></p>
+            <div id="regionsFrame"></div>
+            <button type="button" id="regionsAdd" data-i18n="regions.add"></button>
+            <div id="regionsList"></div>
+            <p class="hint" id="regionsMany" data-i18n="regions.many" hidden></p>
+            <label class="check"><input type="checkbox" name="regionsSoft"> <span data-i18n="regions.soft"></span></label>
+            <label class="check"><input type="checkbox" name="regionsClose"> <span data-i18n="regions.close"></span></label>
+            <p class="hint" data-i18n="regions.closeHint"></p>
+            <details class="help"><summary data-i18n="common.how"></summary>
+                <p class="hint" data-i18n="regions.hint"></p>
+            </details>
         </details>
         <details id="controlBlock">
             <summary><input type="checkbox" name="controlOn" data-i18n-label="control.on"> ControlNet <span class="note" id="controlNote"></span></summary>
@@ -148,6 +174,33 @@
                 <label><span data-i18n="control.end"></span><input type="number" name="controlEnd" min="0" max="1" step="0.05"></label>
             </div>
         </details>
+        <details id="referenceBlock">
+            <summary><input type="checkbox" name="refOn" data-i18n-label="ref.on"> <span data-i18n="ref.title"></span> <span class="note" id="refNote"></span></summary>
+            <label class="drop" id="refDrop"><span data-i18n="ref.drop"></span><b data-i18n="image.choose"></b>
+                <input type="file" id="refFile" accept="image/*">
+            </label>
+            <img class="picture" id="refPreview" alt="" hidden>
+            <div class="row">
+                <button type="button" id="refTake" data-i18n="image.takeResult"></button>
+                <button type="button" id="refRemove" hidden data-i18n="common.remove"></button>
+            </div>
+            <label><span class="valued"><span data-i18n="ref.strength"></span><output id="refStrengthValue"></output></span>
+                <input type="range" name="refStrength" min="0.2" max="1.5" step="0.05"></label>
+            <label><span class="valued"><span data-i18n="ref.guidance"></span><output id="refGuidanceValue"></output></span>
+                <input type="range" name="refGuidance" min="1" max="6" step="0.5"></label>
+            <p class="hint" data-i18n="ref.second"></p>
+            <label class="drop" id="ref2Drop"><span data-i18n="ref.drop2"></span><b data-i18n="image.choose"></b>
+                <input type="file" id="ref2File" accept="image/*">
+            </label>
+            <img class="picture" id="ref2Preview" alt="" hidden>
+            <div class="row">
+                <button type="button" id="ref2Take" data-i18n="image.takeResult"></button>
+                <button type="button" id="ref2Remove" hidden data-i18n="common.remove"></button>
+            </div>
+            <details class="help"><summary data-i18n="common.how"></summary>
+                <p class="hint" data-i18n="ref.hint"></p>
+            </details>
+        </details>
         <details id="autoDetailBlock">
             <summary><input type="checkbox" name="autoDetail" data-i18n-label="auto.detailOn"> <span data-i18n="auto.detail"></span> <span class="note" id="detailNote"></span></summary>
             <details class="help"><summary data-i18n="common.how"></summary>
@@ -173,8 +226,29 @@
             </details>
         </details>
         </div>
+        <div class="tab" id="tabI2i" hidden>
+            <label class="drop" id="i2iDrop"><span data-i18n="image.dropPaste"></span><b data-i18n="image.choose"></b>
+                <input type="file" id="i2iFile" accept="image/*">
+            </label>
+            <img class="picture" id="i2iPreview" alt="" hidden>
+            <div class="row">
+                <button type="button" id="i2iTake" data-i18n="image.takeResult"></button>
+                <button type="button" id="i2iRemove" hidden data-i18n="common.remove"></button>
+            </div>
+            <label><span data-i18n="i2i.prompt"></span><textarea name="i2iPrompt" rows="5" data-i18n-placeholder="rework.promptHint"></textarea></label>
+            <label><span class="valued"><span data-i18n="i2i.strength"></span><output id="i2iDenoiseValue"></output></span>
+                <input type="range" name="i2iDenoise" min="0.05" max="1" step="0.05"></label>
+            <label><span data-i18n="i2i.size"></span><select name="i2iSize">
+                <option value="picture" data-i18n="i2i.sizePicture"></option>
+                <option value="generation" data-i18n="i2i.sizeGeneration"></option>
+            </select></label>
+            <p class="hint" id="i2iResult"></p>
+            <details class="help"><summary data-i18n="common.how"></summary>
+                <p class="hint" data-i18n="i2i.hint"></p>
+            </details>
+        </div>
         <div class="tab" id="tabUpscale" hidden>
-            <label class="drop" id="upscaleDrop"><span data-i18n="image.drop"></span><b data-i18n="image.choose"></b>
+            <label class="drop" id="upscaleDrop"><span data-i18n="image.dropPaste"></span><b data-i18n="image.choose"></b>
                 <input type="file" id="upscaleFile" accept="image/*">
             </label>
             <img class="picture" id="upscalePreview" alt="" hidden>
@@ -203,7 +277,7 @@
         </div>
         <div class="tab" id="tabDetail" hidden>
             <p id="detailStatus" hidden></p>
-            <label class="drop" id="detailDrop"><span data-i18n="image.drop"></span><b data-i18n="image.choose"></b>
+            <label class="drop" id="detailDrop"><span data-i18n="image.dropPaste"></span><b data-i18n="image.choose"></b>
                 <input type="file" id="detailFile" accept="image/*">
             </label>
             <img class="picture" id="detailPreview" alt="" hidden>
@@ -235,7 +309,7 @@
         </div>
         <div class="tab" id="tabInpaint" hidden>
             <p id="inpaintStatus" hidden></p>
-            <label class="drop" id="inpaintDrop"><span data-i18n="image.drop"></span><b data-i18n="image.choose"></b>
+            <label class="drop" id="inpaintDrop"><span data-i18n="image.dropPaste"></span><b data-i18n="image.choose"></b>
                 <input type="file" id="inpaintFile" accept="image/*">
             </label>
             <img id="inpaintPreview" alt="" hidden>
@@ -253,9 +327,67 @@
                 <p class="hint" data-i18n="inpaint.hint"></p>
             </details>
         </div>
+        <div class="tab" id="tabCanvas" hidden>
+            <p id="canvasStatus" hidden></p>
+            <img id="canvasPreview" alt="" hidden>
+            <h2 id="canvasTitle"></h2>
+            <p class="hint" id="canvasHint"></p>
+            <label data-tool="sketch"><span data-i18n="canvas.follow"></span><select name="canvasFollow">
+                <option value="patch" data-i18n="canvas.followPatch"></option>
+                <option value="colours" data-i18n="canvas.followColours"></option>
+                <option value="lines" data-i18n="canvas.followLines"></option>
+            </select></label>
+            <div id="canvasSwatches" data-tool="sketch"></div>
+            <div id="canvasTools">
+                <div class="row" data-tool="sketch">
+                    <input type="color" name="canvasColor" data-i18n-title="paint.colorHint">
+                    <label class="check" data-i18n-title="paint.pickerHint"><input type="checkbox" id="canvasPicker"> <span data-i18n="paint.picker"></span></label>
+                </div>
+            <label data-tool="mask sketch"><span class="valued"><span data-i18n="paint.brush"></span><output></output></span><input type="range" name="canvasBrush" min="2" max="400" step="2"></label>
+            <label data-tool="sketch"><span class="valued"><span data-i18n="paint.alpha"></span><output></output></span><input type="range" name="canvasAlpha" min="0.1" max="1" step="0.05"></label>
+            <label data-tool="sketch"><span class="valued"><span data-i18n="paint.soft"></span><output></output></span><input type="range" name="canvasSoft" min="0" max="1" step="0.05"></label>
+            </div>
+            <label data-tool="extend"><span data-i18n="canvas.ratio"></span><select name="canvasRatio">
+                <option value="" data-i18n="canvas.ratioFree"></option>
+                <option>1:1</option><option>2:3</option><option>3:2</option><option>9:16</option><option>16:9</option>
+            </select></label>
+            <div class="row" data-tool="places">
+                <label class="check"><input type="checkbox" name="canvasFace"> <span data-i18n="detail.face"></span></label>
+                <label class="check"><input type="checkbox" name="canvasHand"> <span data-i18n="detail.hand"></span></label>
+            </div>
+            <label data-tool="places"><span data-i18n="canvas.own"></span><input type="text" name="canvasOwn" autocomplete="off" placeholder="eyes, shoes"></label>
+            <label data-tool="places"><span class="valued"><span data-i18n="canvas.threshold"></span><output></output></span><input type="range" name="canvasThreshold" min="0.05" max="0.95" step="0.05"></label>
+            <button type="button" id="canvasFind" data-tool="places" data-i18n="canvas.find"></button>
+            <p class="hint" id="canvasStale" hidden data-i18n="canvas.stale"></p>
+            <div id="canvasSpotsList" data-tool="places"></div>
+            <label data-tool="mask"><span data-i18n="canvas.words"></span><input type="text" name="canvasWords" autocomplete="off" placeholder="hair, jacket"></label>
+            <button type="button" id="canvasSelect" data-tool="mask" data-i18n="canvas.select"></button>
+            <label data-tool="mask sketch rect whole extend places"><span data-i18n="canvas.prompt"></span><textarea name="canvasPrompt" rows="4" data-i18n-placeholder="rework.promptHint"></textarea></label>
+            <label data-tool="mask sketch" data-follow="patch"><span class="valued"><span data-i18n="canvas.strength"></span><output></output></span><input type="range" name="canvasDenoise" min="0.05" max="1" step="0.05"></label>
+            <label data-tool="rect"><span class="valued"><span data-i18n="canvas.strength"></span><output></output></span><input type="range" name="canvasRectDenoise" min="0.05" max="1" step="0.05"></label>
+            <label data-tool="mask sketch" data-follow="patch"><span class="valued"><span data-i18n="inpaint.context"></span><output></output></span><input type="range" name="canvasContext" min="1" max="8" step="0.25"></label>
+            <label data-tool="whole"><span class="valued"><span data-i18n="canvas.strength"></span><output></output></span><input type="range" name="canvasI2iDenoise" min="0.05" max="1" step="0.05"></label>
+            <label data-tool="whole"><span class="valued"><span data-i18n="canvas.factor"></span><output></output></span><input type="range" name="canvasI2iFactor" min="1" max="4" step="0.25"></label>
+            <label data-tool="sketch" data-follow="colours"><span class="valued"><span data-i18n="canvas.strength"></span><output></output></span><input type="range" name="canvasFollowDenoise" min="0.3" max="1" step="0.05"></label>
+            <label data-tool="sketch" data-follow="lines"><span class="valued"><span data-i18n="canvas.lineStrength"></span><output></output></span><input type="range" name="canvasLineStrength" min="0.1" max="1.5" step="0.05"></label>
+            <label data-tool="extend"><span class="valued"><span data-i18n="canvas.strength"></span><output></output></span><input type="range" name="canvasExtendDenoise" min="0.05" max="1" step="0.05"></label>
+            <label data-tool="places"><span class="valued"><span data-i18n="canvas.strength"></span><output></output></span><input type="range" name="canvasPlacesDenoise" min="0.05" max="1" step="0.05"></label>
+            <label data-tool="whole"><span data-i18n="canvas.upscaleModel"></span><select name="canvasUpscaleModel"></select></label>
+            <label class="check" data-tool="mask sketch rect extend" data-follow="patch"><input type="checkbox" name="canvasGuide"> <span data-i18n="inpaint.guide"></span></label>
+            <div class="row" data-tool="mask sketch rect">
+                <label class="check"><input type="checkbox" id="canvasEraser"> <span data-i18n="paint.eraser"></span></label>
+                <button type="button" id="canvasUndo" data-i18n="paint.undo"></button>
+                <button type="button" id="canvasClear" data-i18n="paint.clear"></button>
+            </div>
+            <details id="canvasCommon" data-tool="mask sketch rect whole extend places"><summary data-i18n="canvas.common"></summary>
+                <label><span data-i18n="canvas.mainPrompt"></span><textarea id="canvasMainPrompt" rows="4"></textarea></label>
+                <label><span data-i18n="canvas.model"></span><select id="canvasMainModel"></select></label>
+                <label class="check"><input type="checkbox" id="canvasMainTurbo"> <span>Turbo</span></label>
+            </details>
+        </div>
         <div class="tab" id="tabCaption" hidden>
             <p id="captionStatus" hidden></p>
-            <label class="drop" id="captionDrop"><span data-i18n="image.drop"></span><b data-i18n="image.choose"></b>
+            <label class="drop" id="captionDrop"><span data-i18n="image.dropPaste"></span><b data-i18n="image.choose"></b>
                 <input type="file" id="captionFile" accept="image/*">
             </label>
             <img class="picture" id="captionPreview" alt="" hidden>
@@ -453,8 +585,60 @@
             <button type="button" id="viewResult" aria-pressed="false" data-i18n="stage.result"></button>
         </div>
         <div id="spotsView" hidden><img id="spotsPicture" alt=""></div>
-        <section id="paint" hidden>
-            <div id="paintTools">
+        <section id="canvasView">
+            <div id="canvasTop">
+                <button type="button" id="canvasOpen" data-i18n="canvas.open"></button>
+                <button type="button" id="canvasNew" data-i18n="canvas.newSheet" data-i18n-title="canvas.newSheetHint"></button>
+                <button type="button" id="canvasGallery" data-i18n="canvas.fromGallery"></button>
+                <button type="button" id="canvasTake" data-i18n="image.takeResult"></button>
+                <span id="canvasSize"></span>
+                <span class="gap"></span>
+                <button type="button" id="canvasBack" data-i18n="canvas.back"></button>
+                <button type="button" id="canvasBefore" data-i18n="canvas.before" data-i18n-title="canvas.beforeHint"></button>
+                <button type="button" id="canvasFit" hidden data-i18n="canvas.fit"></button>
+                <button type="button" id="canvasSave" data-i18n="canvas.save"></button>
+                <button type="button" id="canvasRemove" hidden data-i18n-title="canvas.close" data-i18n-label="canvas.close">✕</button>
+            </div>
+            <div id="canvasBoard">
+                <label class="drop" id="canvasDrop"><span data-i18n="canvas.empty"></span><b data-i18n="image.choose"></b>
+                    <input type="file" id="canvasFile" accept="image/*">
+                </label>
+                <div class="brush" id="canvasPaint" hidden>
+                    <div class="brush-stage" id="canvasStage">
+                        <div class="brush-view" id="canvasZoom">
+                            <img id="canvasPicture" alt="" draggable="false">
+                            <canvas id="canvasSketchLayer"></canvas>
+                            <canvas class="brush-mask" id="canvasMarks"></canvas>
+                            <img id="canvasOver" alt="" draggable="false" hidden>
+                        </div>
+                        <div class="brush-cursor" id="canvasCursor" hidden></div>
+                    </div>
+                </div>
+                <div id="canvasExtend" hidden>
+                    <img id="canvasInner" alt="" draggable="false">
+                    <div id="canvasFrame">
+                        <button type="button" data-side="left" data-i18n-label="canvas.sideLeft"></button>
+                        <button type="button" data-side="right" data-i18n-label="canvas.sideRight"></button>
+                        <button type="button" data-side="top" data-i18n-label="canvas.sideTop"></button>
+                        <button type="button" data-side="bottom" data-i18n-label="canvas.sideBottom"></button>
+                    </div>
+                </div>
+                <div id="canvasPlaces" hidden>
+                    <div id="canvasSpots" hidden><img id="canvasSpotsPicture" alt="" draggable="false"></div>
+                </div>
+                <img id="canvasWide" alt="" hidden>
+            </div>
+            <div id="canvasVariants" hidden>
+                <b data-i18n="canvas.variants"></b>
+                <div id="canvasStrip"></div>
+                <span class="hint" data-i18n="canvas.arrows"></span>
+                <span class="gap"></span>
+                <button type="button" id="canvasDiscard" data-i18n="canvas.discard"></button>
+                <button type="button" id="canvasKeep" data-i18n="canvas.keep"></button>
+            </div>
+        </section>
+        <section class="brush" id="paint" hidden>
+            <div class="brush-tools" id="paintTools">
                 <label class="check"><input type="radio" name="inpaintMode" value="mask" form="form"> <span data-i18n="paint.mask"></span></label>
                 <label class="check"><input type="radio" name="inpaintMode" value="color" form="form"> <span data-i18n="paint.color"></span></label>
                 <input type="color" name="inpaintColor" form="form" data-i18n-title="paint.colorHint">
@@ -467,13 +651,13 @@
                 <button type="button" id="paintUndo" data-i18n="paint.undo"></button>
                 <button type="button" id="paintClear" data-i18n="paint.clear"></button>
             </div>
-            <div id="paintStage">
-                <div id="paintView">
+            <div class="brush-stage" id="paintStage">
+                <div class="brush-view" id="paintView">
                     <img id="paintPicture" alt="" draggable="false">
                     <canvas id="paintSketch"></canvas>
-                    <canvas id="paintCanvas"></canvas>
+                    <canvas class="brush-mask" id="paintCanvas"></canvas>
                 </div>
-                <div id="paintCursor" hidden></div>
+                <div class="brush-cursor" id="paintCursor" hidden></div>
             </div>
             <details class="help"><summary data-i18n="paint.help"></summary>
                 <p class="hint" data-i18n="paint.helpText"></p>
@@ -537,9 +721,12 @@
         </div>
         <img id="result" alt="" data-i18n-title="picture.openFull" hidden>
         <div id="pictureActions" hidden>
+            <button type="button" data-action="canvas" data-i18n="picture.canvas"></button>
             <button type="button" data-action="detail" data-i18n="picture.detail"></button>
             <button type="button" data-action="inpaint" data-i18n="nav.inpaint"></button>
+            <button type="button" data-action="i2i" data-i18n="picture.i2i"></button>
             <button type="button" data-action="upscale" data-i18n="picture.upscale"></button>
+            <button type="button" data-action="reference" data-i18n="picture.reference"></button>
             <button type="button" data-action="control" data-i18n="picture.control"></button>
             <button type="button" data-action="caption" data-i18n="picture.caption"></button>
             <span></span>
@@ -555,6 +742,8 @@
     <aside id="films">
         <button type="button" id="queueToggle" aria-expanded="false" aria-controls="queue" data-i18n="queue.title"></button>
         <div id="history"></div>
+        <b id="canvasHistoryTitle" data-i18n="canvas.history"></b>
+        <div id="canvasHistory"></div>
         <button type="button" id="openLibrary" data-i18n="gallery.open"></button>
     </aside>
     <aside id="queue" hidden>

@@ -1,6 +1,6 @@
 // A tab that works on one picture.
 
-import { ImageInput } from '../blocks/image-input.js';
+import { ImageInput, pastedPicture } from '../blocks/image-input.js';
 import { Page } from './page.js';
 
 export class PicturePage extends Page {
@@ -24,6 +24,14 @@ export class PicturePage extends Page {
             get: () => this.image,
             set: (image) => this.pictureChanged(image),
             onError: (text) => this.studio.status(text),
+        });
+        // A picture copied to the clipboard goes to the tab that is open
+        document.addEventListener('paste', (event) => {
+            if (this.values.tab !== this.id) return;
+            const file = pastedPicture(event);
+            if (!file) return;
+            event.preventDefault();
+            this.input.use(file, 'pasted.png');
         });
     }
 

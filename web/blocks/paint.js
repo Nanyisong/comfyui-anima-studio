@@ -1,10 +1,43 @@
 // The brush of the inpaint tab: the place to redraw is painted over the picture, either
 // as a mask or in colours, as a sketch of what should be there.
-// Strokes are kept in pixels of the picture: { size, erase, color, alpha, soft, points: [[x, y]] }.
+// Strokes are kept in pixels of the picture: { size, erase, color, alpha, soft, points: [[x, y]] };
+// with `rect` the two points are opposite corners of a filled rectangle.
 
 import { fetchFile } from '../comfy/api.js';
 
 const PINK = '#ff3399';
+
+// Masks found by words lie under the strokes as stencils: white on black pictures, loaded
+// once and tinted with whatever colour a layer asks for
+const stencils = new Map();
+const tinted = new Map();
+
+async function loadStencil(file, url) {
+    if (stencils.has(file)) return;
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    stencils.set(file, image);
+}
+
+function stencilOf(file, color) {
+    const image = stencils.get(file);
+    if (!image) return null;
+    const key = `${file} ${color}`;
+    if (!tinted.has(key)) {
+        const made = Object.assign(document.createElement('canvas'), { width: image.naturalWidth, height: image.naturalHeight });
+        const paper = made.getContext('2d', { willReadFrequently: true });
+        paper.drawImage(image, 0, 0);
+        const pixels = paper.getImageData(0, 0, made.width, made.height);
+        for (let i = 0; i < pixels.data.length; i += 4) pixels.data[i + 3] = pixels.data[i];
+        paper.putImageData(pixels, 0, 0);
+        paper.globalCompositeOperation = 'source-in';
+        paper.fillStyle = color;
+        paper.fillRect(0, 0, made.width, made.height);
+        tinted.set(key, made);
+    }
+    return tinted.get(key);
+}
 
 // Each layer takes the strokes that concern it, with the colour they get there
 export const sketchStrokes = (strokes) => strokes.filter((stroke) => stroke.color || stroke.erase);
@@ -26,6 +59,17 @@ export function drawStrokes(context, strokes, colorOf, erased, solid) {
         context.lineWidth = solid ? size + 2 * blur : size;
         context.filter = blur && !solid ? `blur(${blur}px)` : 'none';
         context.globalAlpha = (!erase && !solid && stroke.alpha) || 1;
+        if (stroke.stencil) {
+            const layer = stencilOf(stroke.stencil, context.strokeStyle);
+            if (layer) context.drawImage(layer, 0, 0);
+            continue;
+        }
+        if (stroke.rect) {
+            const [[x0, y0], [x1, y1]] = [points[0], points.at(-1)];
+            context.fillStyle = context.strokeStyle;
+            context.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+            continue;
+        }
         context.beginPath();
         context.moveTo(...points[0]);
         // A single point still leaves a dot
@@ -42,6 +86,8 @@ const hex = (rgb) => `#${[...rgb].slice(0, 3).map((value) => value.toString(16).
 export function initPaint({
     area, stage, view, fit, picture, sketch, canvas, cursor, brush, color, alpha, softness, sketching, picker, eraser, undo, clear,
     getImage, getUrl, getStrokes, isShown, onChange,
+    // 'paint' draws strokes, 'rect' rectangles, 'view' only moves the picture about
+    mode = () => 'paint',
 }) {
     const context = canvas.getContext('2d');
     const colors = sketch.getContext('2d');
@@ -51,6 +97,15 @@ export function initPaint({
     let panning = null;
     let space = false;
     let shown = '';
+    // Strokes taken back, to be given again
+    let undone = [];
+
+    // Stencils among the strokes are brought in; true if any was not there yet
+    async function loaded() {
+        const missing = getStrokes().filter((one) => one.stencil && !stencils.has(one.stencil));
+        await Promise.all(missing.map((one) => loadStencil(one.stencil, getUrl(one.stencil))));
+        return missing.length > 0;
+    }
 
     function look(zoom, x, y) {
         const { width, height } = stage.getBoundingClientRect();
@@ -73,6 +128,8 @@ export function initPaint({
     fit.addEventListener('click', () => look(1, 0, 0));
 
     function redraw() {
+        // A stencil that is gone leaves its place unmarked
+        loaded().then((more) => more && redraw()).catch(() => {});
         context.clearRect(0, 0, canvas.width, canvas.height);
         drawStrokes(context, markStrokes(getStrokes()), () => PINK);
         colors.clearRect(0, 0, sketch.width, sketch.height);
@@ -99,6 +156,7 @@ export function initPaint({
         if (picture.getAttribute('src') !== url) picture.src = url;
         if (shown !== url) {
             shown = url;
+            undone = [];
             look(1, 0, 0);
         }
         Object.assign(canvas, { width: image.width, height: image.height });
@@ -125,19 +183,19 @@ export function initPaint({
             left: `${event.clientX - frame.left}px`,
             top: `${event.clientY - frame.top}px`,
         });
-        cursor.hidden = false;
+        cursor.hidden = mode() !== 'paint';
     }
 
     canvas.addEventListener('pointerdown', (event) => {
         // The middle button, or the left one with Space held, moves the zoomed picture
-        if (event.button === 1 || (event.button === 0 && space)) {
+        if (event.button === 1 || (event.button === 0 && (space || mode() === 'view'))) {
             event.preventDefault();
             canvas.setPointerCapture(event.pointerId);
             panning = { x: event.clientX - zoomed.x, y: event.clientY - zoomed.y };
             return;
         }
         // The right button erases without switching the eraser on
-        if (event.button !== 0 && event.button !== 2) return;
+        if (mode() === 'view' || (event.button !== 0 && event.button !== 2)) return;
         if (event.button === 0 && (picker.checked || event.altKey)) {
             pick(at(event));
             return;
@@ -145,17 +203,22 @@ export function initPaint({
         canvas.setPointerCapture(event.pointerId);
         const erase = eraser.checked || event.button === 2;
         stroke = { size: Number(brush.value), erase, points: [at(event)] };
-        if (!erase && sketching.checked) {
+        if (mode() === 'rect') {
+            stroke.rect = true;
+        } else if (!erase && sketching.checked) {
             Object.assign(stroke, { color: color.value, alpha: Number(alpha.value), soft: Number(softness.value) });
         }
         getStrokes().push(stroke);
+        undone = [];
         redraw();
     });
     canvas.addEventListener('pointermove', (event) => {
         showCursor(event);
         if (panning) look(zoomed.zoom, event.clientX - panning.x, event.clientY - panning.y);
         if (!stroke) return;
-        stroke.points.push(at(event));
+        // A rectangle has two corners only
+        if (stroke.rect) stroke.points[1] = at(event);
+        else stroke.points.push(at(event));
         redraw();
     });
     const finish = () => {
@@ -172,9 +235,24 @@ export function initPaint({
     canvas.addEventListener('contextmenu', (event) => event.preventDefault());
 
     function back() {
-        getStrokes().pop();
+        const last = getStrokes().pop();
+        if (last) undone.push(last);
         redraw();
         onChange();
+    }
+    function forward() {
+        const next = undone.pop();
+        if (!next) return;
+        getStrokes().push(next);
+        redraw();
+        onChange();
+    }
+    // The brush grows and shrinks by about a fifth
+    function resize(by) {
+        const size = Number(brush.value);
+        const next = by > 0 ? Math.max(size + 2, size * 1.2) : Math.min(size - 2, size / 1.2);
+        brush.value = Math.round(Math.min(Number(brush.max) || next, Math.max(Number(brush.min) || 1, next)));
+        brush.dispatchEvent(new Event('input', { bubbles: true }));
     }
     undo.addEventListener('click', back);
     clear.addEventListener('click', () => {
@@ -193,10 +271,21 @@ export function initPaint({
             event.preventDefault();
             space = true;
         }
-        // Ctrl+Z of a text field is its own
-        if ((event.ctrlKey || event.metaKey) && event.code === 'KeyZ' && !event.target.matches?.('input, textarea')) {
+        const command = event.ctrlKey || event.metaKey;
+        const size = { BracketLeft: -1, BracketRight: 1 }[event.code];
+        if (size && !command) {
             event.preventDefault();
-            back();
+            resize(size);
+        }
+        // Ctrl+Z of a text field is its own
+        if (command && !event.target.matches?.('input, textarea')) {
+            if (event.code === 'KeyY' || (event.code === 'KeyZ' && event.shiftKey)) {
+                event.preventDefault();
+                forward();
+            } else if (event.code === 'KeyZ') {
+                event.preventDefault();
+                back();
+            }
         }
     });
 
@@ -220,6 +309,7 @@ export function initPaint({
         },
         // White where the picture is to be redrawn, black elsewhere; null if nothing is painted
         async mask() {
+            await loaded();
             const made = paperOf(getImage());
             const paper = made.getContext('2d', { willReadFrequently: true });
             paper.fillStyle = '#000';

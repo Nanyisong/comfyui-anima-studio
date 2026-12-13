@@ -109,12 +109,12 @@ export class Pipeline {
     // Enlarges pixels, with an upscale model if one is chosen, and lets Anima redraw the
     // details. `redraw` gives the model and texts of the redraw; `prefix` keeps its nodes
     // apart from those of a generation
-    enlarge(pixels, { size: [width, height], model: upscaleModel, redraw: wanted, denoise, steps }, run, redraw, prefix = '') {
+    enlarge(pixels, { size: [width, height], model: upscaleModel, redraw: wanted, denoise, steps, crop = 'disabled' }, run, redraw, prefix = '') {
         if (upscaleModel) {
             const loaded = this.add('upscale_model', 'UpscaleModelLoader', { model_name: upscaleModel });
             pixels = this.add('enlarged', 'ImageUpscaleWithModel', { upscale_model: loaded, image: pixels });
         }
-        pixels = this.add('scaled', 'ImageScale', { image: pixels, upscale_method: 'lanczos', width, height, crop: 'disabled' });
+        pixels = this.add('scaled', 'ImageScale', { image: pixels, upscale_method: 'lanczos', width, height, crop });
         if (!wanted) return pixels;
 
         const { model, positive, negative } = redraw();
@@ -125,7 +125,7 @@ export class Pipeline {
     }
 
     // Finds what is asked for on an image of the graph; the masks are the node `find`
-    findPlaces(image, { finder, targets, threshold }) {
+    findPlaces(image, { finder, targets, threshold }, how = {}) {
         this.add('finder', 'CheckpointLoaderSimple', { ckpt_name: finder });
         this.add('targets', 'CLIPTextEncode', { clip: ['finder', 1], text: targets });
         return this.add('find', 'SAM3_Detect', {
@@ -134,6 +134,7 @@ export class Pipeline {
             conditioning: ['targets', 0],
             threshold,
             ...DETECT,
+            ...how,
         });
     }
 

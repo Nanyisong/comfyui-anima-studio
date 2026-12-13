@@ -21,6 +21,8 @@ export function fakeElement(properties = {}) {
         fire: (type, event = {}) => listeners[type]?.forEach((listener) => listener(event)),
         setAttribute() {},
         append() {},
+        style: {},
+        getContext: () => new Proxy({}, { get: (made, name) => made[name] ?? (() => {}), set: (made, name, value) => { made[name] = value; return true; } }),
         replaceChildren() {},
         querySelector: () => fakeElement(),
         querySelectorAll: () => [],
