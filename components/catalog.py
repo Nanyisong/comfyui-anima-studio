@@ -70,6 +70,10 @@ CATALOG = (
     Component("refRole", "loras", "anima-role-ref-kv-v2.0.safetensors",
               "https://huggingface.co/AnticPan/Anima-Role-Ref-KV/resolve/main/comfy/anima-role-ref-kv-v2.0.safetensors",
               264305080, False, "refRole", like="anima-role-ref-kv-v2", licence="non-commercial"),
+    # ComfyUI looks for it by this name when a preview through a decoder is asked of it
+    Component("preview", "vae_approx", "lighttaew2_1.safetensors",
+              "https://huggingface.co/lightx2v/Autoencoders/resolve/main/lighttaew2_1.safetensors",
+              45274004, False, "preview", licence="Apache-2.0"),
     Component("depth", "geometry_estimation", "depth_anything_3_mono_large.safetensors",
               "https://huggingface.co/Comfy-Org/Depth-Anything-3/resolve/main/geometry_estimation/"
               "depth_anything_3_mono_large.safetensors",

@@ -22,7 +22,8 @@ MOST = 8
 # better, but hold sizes and places worse
 STRICT = (4.0, 1e-4)
 SOFT = (2.0, 0.1)
-# A region of this part of the picture or more is its background, which has no side
+# A region of this part of the picture or more with another lying on it is the background of
+# that one, and has no side
 BACKGROUND = 0.6
 # A rectangle with this part of it inside a larger one lies on it, as a thing on a background
 INSIDE = 0.7
@@ -38,6 +39,13 @@ def box_of(mask):
     height, width = mask.shape
     left, top = int(xs.min()) / width, int(ys.min()) / height
     return left, top, (int(xs.max()) + 1) / width - left, (int(ys.max()) + 1) / height - top
+
+
+def lies_in(a, b):
+    """Whether the smaller of two rectangles mostly lies in the larger one."""
+    (x, y, w, h), (ox, oy, ow, oh) = a, b
+    common = max(0.0, min(x + w, ox + ow) - max(x, ox)) * max(0.0, min(y + h, oy + oh) - max(y, oy))
+    return common >= INSIDE * min(w * h, ow * oh)
 
 
 def divide(masks, boxes):
@@ -56,8 +64,7 @@ def divide(masks, boxes):
         for j, (other, (ox, oy, ow, oh)) in enumerate(zip(masks, boxes)):
             if i == j:
                 continue
-            common = max(0.0, min(x + w, ox + ow) - max(x, ox)) * max(0.0, min(y + h, oy + oh) - max(y, oy))
-            if common >= INSIDE * min(w * h, ow * oh):
+            if lies_in((x, y, w, h), (ox, oy, ow, oh)):
                 theirs = (ow * oh, j) < (w * h, i)
             else:
                 theirs = (depth[j] < depth[i]) | ((depth[j] == depth[i]) & (j < i))
@@ -85,12 +92,19 @@ def region_for(spot, regions):
 
 
 def places_of(boxes):
-    """Where each rectangle lies, in words; counted from the left when two would share them."""
+    """Where each rectangle lies, in words; counted from the left when two would share them.
+    Empty for one large rectangle: it is the picture, and words of a place make a second figure
+    or cut the picture in two."""
+    if len(boxes) == 1 and boxes[0][2] * boxes[0][3] >= BACKGROUND:
+        return [""]
     found = []
-    for x, y, w, h in boxes:
+    for number, (x, y, w, h) in enumerate(boxes):
         column = 0 if x + w / 2 < 1 / 3 else 2 if x + w / 2 > 2 / 3 else 1
         row = 0 if y + h / 2 < 1 / 3 else 2 if y + h / 2 > 2 / 3 else 1
-        if w * h >= BACKGROUND:
+        # A large rectangle with nothing on it holds a figure: called the background, that
+        # figure would be drawn a second time behind itself
+        if w * h >= BACKGROUND and any(other != number and ow * oh < w * h and lies_in((x, y, w, h), (ox, oy, ow, oh))
+                                       for other, (ox, oy, ow, oh) in enumerate(boxes)):
             found.append("In the background")
         elif row == 1:
             found.append(("On the left", "In the middle", "On the right")[column])
@@ -113,7 +127,7 @@ def compose(prompt, boxes, texts, placed=True):
     the sentences do not say where: "on the left" keeps figures apart, and they cannot embrace."""
     sentences = [f"{text.strip().rstrip(' ,.')}." for text in texts]
     if placed:
-        sentences = [f"{place}: {sentence}" for place, sentence in zip(places_of(boxes), sentences)]
+        sentences = [f"{place}: {sentence}" if place else sentence for place, sentence in zip(places_of(boxes), sentences)]
     head = prompt.strip().rstrip(" ,")
     if head and head[-1] not in ".!?":
         head += "."

@@ -4,6 +4,7 @@ import { mountGallery, mountQueue } from './blocks/panels.js';
 import { PictureViewer } from './blocks/picture-viewer.js';
 import { RunReports } from './blocks/reports.js';
 import { initStage } from './blocks/stage.js';
+import { LivePreview } from './blocks/live-preview.js';
 import { Components } from './blocks/components.js';
 import { mountLanguage } from './blocks/language.js';
 import { mountResizing } from './blocks/resize.js';
@@ -67,6 +68,7 @@ export class Studio {
         this.runs = new Runs(this.api, this.reports);
         this.runs.listed = () => this.capabilities;
         this.stage = initStage();
+        this.preview = new LivePreview((id) => this.reports.skip(id));
         this.capabilities = {};
         this.queue = null;
         this.components = new Components(this);

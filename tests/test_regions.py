@@ -49,6 +49,14 @@ class ComposeTest(unittest.TestCase):
         self.assertEqual(regions.places_of([(0.17, 0.1, 0.16, 0.9), (0.0, 0.1, 0.16, 0.9)]),
                          ["Second from the left", "First from the left"])
 
+    def test_a_large_region_with_nothing_on_it_is_not_the_background(self):
+        composed, _ = regions.compose("1girl, cafe", [(0.05, 0.1, 0.9, 0.85)], ["drinking coffee"])
+        self.assertEqual(composed, "1girl, cafe. drinking coffee.")
+        # A small one alone still says where it is
+        self.assertEqual(regions.places_of([(0.0, 0.7, 0.3, 0.3)]), ["At the bottom left"])
+        # Nor is it beside another one, which does not lie on it
+        self.assertEqual(regions.places_of([(0.0, 0.0, 0.65, 1.0), (0.66, 0.1, 0.34, 0.8)]), ["On the left", "On the right"])
+
     def divided(self, *boxes):
         masks = []
         for x, y, w, h in boxes:

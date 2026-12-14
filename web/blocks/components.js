@@ -35,7 +35,7 @@ export class Components {
     #arrived = false;
     #seenBusy = false;
     // Told after each look at the files
-    watch = null;
+    watchers = [];
 
     constructor(studio) {
         this.studio = studio;
@@ -122,7 +122,7 @@ export class Components {
         if (first >= 0) rows.splice(first, 0, element('b', { className: 'component-group', textContent: t('components.optionalTitle') }));
         list.replaceChildren(...rows);
         this.#drawNotice();
-        this.watch?.();
+        for (const told of this.watchers) told();
     }
 
     #row(item) {

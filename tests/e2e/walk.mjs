@@ -68,6 +68,7 @@ const components = [
     { id: 'encoder', folder: 'text_encoders', file: 'qwen_3_06b_base.safetensors', size: 1192135096, required: true, role: 'encoder' },
     { id: 'vae', folder: 'vae', file: 'qwen_image_vae.safetensors', size: 253806246, required: true, role: 'vae' },
     { id: 'turbo', folder: 'diffusion_models', file: 'anima-turbo-v1.2.safetensors', size: 4182230656, required: false, role: 'turbo' },
+    { id: 'preview', folder: 'vae_approx', file: 'lighttaew2_1.safetensors', size: 45274004, required: false, role: 'preview' },
 ];
 const fetched = new Map();
 const loras = [
@@ -281,7 +282,25 @@ await state('start');
 // ---- generation, with the preview of nothing and of everything
 await click('#generate');
 await state('queued');
+if (comfy) {
+    const previewing = `[document.querySelector('#preview').offsetParent !== null, document.querySelector('#preview').naturalWidth, document.body.classList.contains('previewing')]`;
+    comfy.say(JSON.stringify({ type: 'progress', data: { prompt_id: [...runs.keys()].at(-1), node: 'sampler', value: 10, max: 20 } }));
+    // As ComfyUI sends it: a preview (1), of a PNG (2)
+    comfy.say(Buffer.concat([Buffer.from([0, 0, 0, 1, 0, 0, 0, 2]), picture]));
+    await sleep(500);
+    note('preview while drawing', await js(previewing));
+    // The walk's picture is square: it leaves room above and below itself
+    note('stop button in the corner of the picture', await js(`const i = document.querySelector('#preview'), b = document.querySelector('#previewStop').getBoundingClientRect();
+        const r = i.getBoundingClientRect(), side = Math.min(r.width, r.height);
+        [Math.round(b.top - r.top - (r.height - side) / 2), Math.round(r.right - (r.width - side) / 2 - b.right)]`));
+    if (process.env.SHOT) writeFileSync(process.env.SHOT, Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
+}
 await finishRuns();
+if (comfy) note('preview after the result', await js(`[document.querySelector('#preview').hidden, document.body.classList.contains('previewing')]`));
+await tab('settings');
+await js("document.querySelector('#decoderSetup').scrollIntoView({ block: 'center' })");
+note('preview decoder', await js(`[document.querySelector('#decoderSetup').offsetParent !== null, document.querySelector('#decoderState').textContent, document.querySelector('#decoderGet').offsetParent !== null]`));
+await tab('generate');
 await state('done');
 
 await set('controlOn', true);

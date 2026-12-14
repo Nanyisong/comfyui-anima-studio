@@ -68,7 +68,7 @@ export class ReferenceBlock {
         }));
         $('refGet').addEventListener('click', () => studio.components.start(KINDS[values.refKind].component));
         // The block follows the downloads
-        studio.components.watch = () => this.#showMissing();
+        studio.components.watchers.push(() => this.#showMissing());
     }
 
     // What the chosen kind lacks: its nodes, installed by hand, and its weights

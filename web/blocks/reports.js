@@ -11,6 +11,24 @@ export class RunReports {
         this.studio = studio;
     }
 
+    // How ComfyUI is to make the previews, false for none. Without the file of the decoder
+    // it makes the plain ones
+    wantsPreview() {
+        const { livePreview, sharpPreview } = this.studio.values;
+        return livePreview && (sharpPreview ? 'taesd' : 'auto');
+    }
+
+    // Of how many steps one is shown; a field left empty stands for every step
+    previewEvery() {
+        return Math.max(1, Math.round(this.studio.values.livePreviewEvery) || 1);
+    }
+
+    preview(id, picture, { value, max }) {
+        // ComfyUI may send one at every step; that of the last one would give way at once to the result
+        const wanted = value < max && value % this.previewEvery() === 0;
+        if (this.studio.values.livePreview && wanted) this.studio.preview?.show(id, picture);
+    }
+
     status(text) {
         this.studio.status(text);
     }
@@ -35,6 +53,9 @@ export class RunReports {
     result({ kind, stages, owner, ...snapshot }, history, id) {
         const { outputs } = history;
         $('progress').hidden = true;
+        // The preview of a picture of the gallery stays until that picture is on the screen
+        const { stencil, canvas, lab, check } = snapshot;
+        if (!outputs[SAVE_NODE]?.images?.length || stencil || canvas || lab || check) this.studio.preview?.clear();
         // A search for places brings their bounds and a tinted picture, nothing for the history
         // A run of the canvas brings a variant that waits to be kept, nothing for the history
         // A search by words for the canvas brings a mask
@@ -68,24 +89,30 @@ export class RunReports {
         const [image] = outputs[SAVE_NODE]?.images ?? [];
         if (image) {
             const name = [image.subfolder, image.filename].filter(Boolean).join('/');
-            this.studio.gallery.refresh(name);
+            const listed = this.studio.gallery.refresh(name);
+            this.studio.preview?.handOver(listed);
             this.studio.stage.result();
             if (snapshot.grid) generate.grid.arrived(snapshot.grid, { name, url: imageUrl(image), settings: snapshot, favorite: false });
         }
         this.#ended(status, outputs.detail?.found?.[0], outputs.inpaint?.sizes);
     }
 
-    // How a run went; `found` is how many places the detailer has redrawn, `sizes` in what
-    // size the inpaint drew its piece
+    // How a run went and how long it was drawn; `found` is how many places the detailer has
+    // redrawn, `sizes` in what size the inpaint drew its piece
     #ended(status, found, sizes) {
         if (status.status_str === 'success') {
+            const at = (type) => status.messages.find(([each]) => each === type)?.[1]?.timestamp;
+            const seconds = ((at('execution_success') - at('execution_start')) / 1000).toFixed(1);
+            const timed = (text) => (seconds === 'NaN' ? text : t('reports.took', { text, seconds }));
             if (sizes?.length) {
-                this.studio.status(t('reports.inpainted', { size: sizes.join(', ') }));
+                this.studio.status(timed(t('reports.inpainted', { size: sizes.join(', ') })));
                 return;
             }
-            this.studio.status(found === undefined ? t('reports.done')
-                : found ? t('reports.detailed', { count: found })
-                    : t('reports.noSpots'));
+            if (found === undefined) {
+                this.studio.status(seconds === 'NaN' ? t('reports.done') : t('reports.doneIn', { seconds }));
+                return;
+            }
+            this.studio.status(timed(found ? t('reports.detailed', { count: found }) : t('reports.noSpots')));
         } else {
             const error = status.messages.find(([type]) => type === 'execution_error');
             this.studio.status(error ? t('common.error', { message: error[1].exception_message }) : t('reports.stopped'));
@@ -94,6 +121,7 @@ export class RunReports {
 
     // A run ComfyUI no longer knows
     lost(id) {
+        this.studio.preview?.clear();
         this.studio.page('generate').endless.ended(id, false);
         this.studio.status(t('reports.lost'));
     }
@@ -103,6 +131,13 @@ export class RunReports {
         if (this.studio.values.notify && !this.studio.page('generate').endless.on && type !== 'execution_interrupted') {
             announce(type === 'execution_error' ? t('reports.failed') : t('reports.queueDone'));
         }
+    }
+
+    // Stops the run being drawn and nothing else: the queue and the repeating go on
+    async skip(id) {
+        this.studio.page('generate').endless.skip(id);
+        await this.studio.api.interrupt(id);
+        this.studio.queue?.refresh();
     }
 
     // Takes one run back: out of the queue, or stopped if it is being drawn
@@ -122,6 +157,7 @@ export class RunReports {
         this.studio.page('generate').endless.stop();
         await this.studio.runs.stopAll();
         $('progress').hidden = true;
+        this.studio.preview?.clear();
         this.studio.status(t('reports.stopped'));
     }
 }

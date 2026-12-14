@@ -27,6 +27,15 @@ export async function upload(blob, name) {
     return { file: [saved.subfolder, saved.name].filter(Boolean).join('/'), width, height };
 }
 
+// The picture inside a binary message of ComfyUI: its kind (1, a preview), the format
+// (1 JPEG, 2 PNG), then the file
+export function previewOf(data) {
+    if (data.byteLength <= 8) return null;
+    const head = new DataView(data);
+    if (head.getUint32(0) !== 1) return null;
+    return new Blob([data.slice(8)], { type: head.getUint32(4) === 2 ? 'image/png' : 'image/jpeg' });
+}
+
 export class ComfyApi {
     constructor(clientId) {
         this.clientId = clientId;
@@ -73,12 +82,16 @@ export class ComfyApi {
     }
 
     // Reconnects for as long as the page lives
-    connect(onMessage, onOpen) {
+    connect(onMessage, onOpen, onPreview) {
         const socket = new WebSocket(`${location.protocol.replace('http', 'ws')}//${location.host}/ws?clientId=${this.clientId}`);
+        // Read at once: a picture read later could come after the result it preceded
+        socket.binaryType = 'arraybuffer';
         socket.addEventListener('message', ({ data }) => {
-            if (typeof data === 'string') onMessage(JSON.parse(data));
+            if (typeof data === 'string') return onMessage(JSON.parse(data));
+            const picture = previewOf(data);
+            if (picture) onPreview?.(picture);
         });
         socket.addEventListener('open', onOpen);
-        socket.addEventListener('close', () => setTimeout(() => this.connect(onMessage, onOpen), 2000));
+        socket.addEventListener('close', () => setTimeout(() => this.connect(onMessage, onOpen, onPreview), 2000));
     }
 }

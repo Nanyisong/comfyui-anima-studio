@@ -596,6 +596,14 @@
                 <label><span data-i18n="settings.language"></span><select id="language"></select></label>
                 <label class="check"><input type="checkbox" name="blurPreviews"> <span data-i18n="library.blur"></span></label>
                 <label class="check"><input type="checkbox" name="notify"> <span data-i18n="queue.notify"></span></label>
+                <label class="check"><input type="checkbox" name="livePreview"> <span data-i18n="settings.livePreview"></span></label>
+                <label><span data-i18n="settings.livePreviewEvery"></span><input type="number" name="livePreviewEvery" min="1" max="100" step="1"></label>
+                <label class="check"><input type="checkbox" name="sharpPreview"> <span data-i18n="settings.sharpPreview"></span></label>
+                <div id="decoderSetup" class="row" hidden>
+                    <span id="decoderState" class="hint"></span>
+                    <button type="button" id="decoderGet" data-i18n="components.get"></button>
+                </div>
+                <p class="hint" data-i18n="settings.sharpPreviewHint"></p>
                 <button type="button" id="widthsReset" data-i18n="settings.resetWidths"></button>
             </fieldset>
             <fieldset>
@@ -810,6 +818,10 @@
                 <label class="check"><input type="checkbox" id="compareFull"> <span data-i18n="compare.full"></span></label>
                 <button type="button" id="compareClose" data-i18n="compare.close"></button>
             </div>
+        </div>
+        <div id="previewBox" hidden>
+            <img id="preview" data-i18n-alt="preview.alt" data-i18n-title="preview.hide" hidden>
+            <button type="button" id="previewStop" data-i18n="preview.stop" data-i18n-title="preview.stopHint"></button>
         </div>
         <img id="result" alt="" data-i18n-title="picture.openFull" hidden>
         <div id="pictureActions" hidden>

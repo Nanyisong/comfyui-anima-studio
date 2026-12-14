@@ -19,6 +19,12 @@ export const DEFAULTS = {
     widths: {},
     // Previews of LoRAs for adults are blurred
     blurPreviews: true,
+    // The picture is shown while it is drawn
+    livePreview: true,
+    // Refreshed at every so many steps
+    livePreviewEvery: 10,
+    // Through the decoder of the components: sharper, and the generation is slower
+    sharpPreview: false,
     // What the searches of LoRAs were left at: the library, the comparing, the generation
     shelf: { query: '', base: '', folder: '*', tag: '', sort: 'title', favorite: false },
     // The folded folders of the tree of the library

@@ -605,7 +605,7 @@ details + .help {
 /* ---- the stage: what is seen depends on the tab ---- */
 
 /* The picture takes whatever height the rest leaves */
-main > #result {
+main > :is(#result, #previewBox) {
     flex: 1 1 0;
     width: 100%;
     min-height: 320px;
@@ -680,9 +680,34 @@ body[data-tab="detail"] main:has(#spotsView:not([hidden])) #viewSwitch {
     display: flex;
 }
 
-body[data-tab="inpaint"]:not(.show-result) :is(#result, #pictureActions),
-body[data-tab="detail"]:not(.show-result) main:has(#spotsView:not([hidden])) :is(#result, #pictureActions) {
+body[data-tab="inpaint"]:not(.show-result) :is(#result, #previewBox, #pictureActions),
+body[data-tab="detail"]:not(.show-result) main:has(#spotsView:not([hidden])) :is(#result, #previewBox, #pictureActions) {
     display: none;
+}
+
+/* ---- the picture while it is drawn, with its button over it ---- */
+
+#previewBox {
+    position: relative;
+}
+
+#previewBox > img {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    cursor: pointer;
+}
+
+/* The script puts it on the corner of the picture; dark, to be read over a light one */
+#previewStop {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: rgb(0 0 0 / 65%);
+    border-color: rgb(255 255 255 / 35%);
+    color: #fff;
 }
 
 /* ---- the places the detailer found, over the tinted picture ---- */
@@ -835,7 +860,7 @@ body[data-tab="detail"]:not(.show-result) main:has(#spotsView:not([hidden])) :is
 /* ---- the canvas: the tools, their settings, the picture, the steps ---- */
 
 body:not([data-tab="canvas"]) :is(#canvasView, #canvasRail, #canvasHistory, #canvasHistoryTitle),
-body[data-tab="canvas"] :is(#viewSwitch, #result, #pictureActions, #grid, #history, #openLibrary, #endless),
+body[data-tab="canvas"] :is(#viewSwitch, #result, #previewBox, #pictureActions, #grid, #history, #openLibrary, #endless),
 #canvasPreview,
 #canvasTake {
     display: none !important;
@@ -1872,7 +1897,9 @@ body:is([data-tab="detail"], [data-tab="inpaint"]) #compare {
     --below: 235px;
 }
 
-body:has(#compare:not([hidden])) main > #result {
+/* While a picture is drawn it stands where the last one was */
+body.previewing :is(#result, #pictureActions),
+body:has(#compare:not([hidden])) main > :is(#result, #previewBox) {
     display: none;
 }
 
@@ -2124,9 +2151,14 @@ body:has(#compare:not([hidden])) main > #result {
         margin: 0;
     }
 
-    main > #result {
+    main > :is(#result, #previewBox) {
         flex: none;
         max-height: 80vh;
+    }
+
+    /* Its picture lies over it and gives it no height */
+    main > #previewBox {
+        height: 60vh;
     }
 
     #films {

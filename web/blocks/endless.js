@@ -44,11 +44,16 @@ export class EndlessLoop {
         this.show();
     }
 
+    // The user has no use for this picture: its stopping is no reason to give up
+    skip(runId) {
+        if (this.#loop && this.#loop.id === runId) this.#loop.skipped = runId;
+    }
+
     // The run the loop waits for is over: go on after a success, give up otherwise
     ended(runId, success) {
         if (this.#loop?.id !== runId) return;
         this.#loop.id = null;
-        if (success) this.#step();
+        if (success || this.#loop.skipped === runId) this.#step();
         else this.stop();
     }
 

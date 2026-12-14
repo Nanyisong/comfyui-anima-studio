@@ -31,6 +31,9 @@ The bar on the left has sections; a name unfolds its pages.
 - **Generation**: prompt, size, seed, model, Turbo, presets, ControlNet, a grid of variants of
   one setting. The detailer and upscale can run after every picture, and *Repeat* keeps
   generating.
+  A picture is shown while it is drawn, refreshed every so many steps (10 by default, set in
+  Settings), with a button that stops this one and lets the queue go on. The status tells how long
+  each took.
   **Characters**: a card made on the Characters tab is put into the prompt, a box or the reference
   in one press.
   **Regional Prompter**: draw boxes and write what is in each; the detailer and the upscale that
@@ -54,7 +57,7 @@ The bar on the left has sections; a name unfolds its pages.
   line and its picture in one press.
 - **Library** and **Compare**: your LoRAs with cards, downloads from Civitai, order, and
   comparing LoRAs by weights and prompts.
-- **Settings**: language, blur of previews for adults, the sound, the Civitai key, the files of
+- **Settings**: language, blur of previews for adults, the live preview while drawing, the sound, the Civitai key, the files of
   the loaders, your own tags, the components, and switches for the pages and blocks you do not use.
 
 The edges of the columns can be dragged; a double press gives the width back. Several tabs of
@@ -69,6 +72,7 @@ The model files below, except the VACE weights and the describer, can be downloa
 
 | Feature | Needs |
 | --- | --- |
+| Sharper preview while drawing (off by default, makes generation slower) | `lighttaew2_1.safetensors` from [lightx2v/Autoencoders](https://huggingface.co/lightx2v/Autoencoders) in `models/vae_approx`. ComfyUI shows this preview dark and striped; the studio corrects it, for every such preview of ComfyUI |
 | ControlNet | ComfyUI-Anima-LLLite nodes and Anima LLLite weights |
 | Regional Prompter: rectangles with a text each, drawn inside them | nothing |
 | Character reference | [ComfyUI-Anima-Ref-Adapter](https://github.com/ElectronGirl/ComfyUI-Anima-Ref-Adapter) nodes and `anima_ref_adapter_v2_r64.safetensors` from [ElectronGirl/anima-ref-adapter](https://huggingface.co/ElectronGirl/anima-ref-adapter) in `models/loras` (the weights are non-commercial) |

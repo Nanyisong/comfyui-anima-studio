@@ -14,6 +14,9 @@ const ENDED = ['execution_success', 'execution_error', 'execution_interrupted'];
 export class Runs {
     // Runs whose request has not been answered yet: ComfyUI does not know them
     #posting = new Set();
+    // The run ComfyUI is drawing now: its previews do not name it
+    #drawing = null;
+    #progress = null;
     // Counts the presses of "stop all", so that loops still sending stop
     #stops = 0;
 
@@ -27,7 +30,7 @@ export class Runs {
     }
 
     follow() {
-        this.api.connect((message) => this.#message(message), () => this.collect());
+        this.api.connect((message) => this.#message(message), () => this.collect(), (picture) => this.#preview(picture));
         setInterval(() => this.collect(), COLLECT_MS);
     }
 
@@ -52,13 +55,19 @@ export class Runs {
         locateLoaders(pipeline.graph, this.listed?.());
         addPending(id, { kind: pipeline.kind, ...snapshot, stages: pipeline.stages, owner: this.api.clientId });
         this.#posting.add(id);
+        const preview = this.listener.wantsPreview?.();
+        const extra = {
+            // SaveImage writes these into the file, so that the settings stay with the picture
+            ...(snapshot.seed !== undefined && { extra_pnginfo: { anima_studio: snapshot } }),
+            // Asked for run by run, so that ComfyUI needs no option of its own
+            ...(preview && { preview_method: preview, anima_studio_preview_every: this.listener.previewEvery?.() }),
+        };
         try {
             const response = await this.api.post('/prompt', {
                 prompt: pipeline.graph,
                 client_id: this.api.clientId,
                 prompt_id: id,
-                // SaveImage writes these into the file, so that the settings stay with the picture
-                ...(snapshot.seed !== undefined && { extra_data: { extra_pnginfo: { anima_studio: snapshot } } }),
+                ...(Object.keys(extra).length && { extra_data: extra }),
             });
             if (response.ok) return id;
 
@@ -137,12 +146,20 @@ export class Runs {
         }
     }
 
+    // Only of a run of this page that is still waited for
+    #preview(picture) {
+        if (loadPending()[this.#drawing]) this.listener.preview?.(this.#drawing, picture, this.#progress);
+    }
+
     #message({ type, data }) {
         // ComfyUI tells everyone when its queue changes or a run begins
         if (type === 'status' || type === 'execution_start') this.listener.queueChanged();
         const run = loadPending()[data?.prompt_id];
         if (!run) return;
 
+        if (type === 'executing' || type === 'progress') this.#drawing = data.prompt_id;
+        // Its preview comes right after
+        if (type === 'progress') this.#progress = data;
         const stage = run.stages?.of[data.node];
         if (type === 'executing' && data.node) this.listener.progress(run, data.prompt_id, stage);
         else if (type === 'progress') this.listener.progress(run, data.prompt_id, stage, data);

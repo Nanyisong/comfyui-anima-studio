@@ -51,6 +51,13 @@ async function file(response, path) {
 
 const json = (response, value) => response.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(value));
 
+// A message of the server to the page, as one frame: text, or bytes
+function frame(data) {
+    const body = Buffer.from(data);
+    const long = body.length < 126 ? [body.length] : [126, body.length >> 8, body.length & 255];
+    return Buffer.concat([Buffer.from([typeof data === 'string' ? 0x81 : 0x82, ...long]), body]);
+}
+
 // Resolves to the server once it listens on a free port
 export function startComfy(port = 0) {
     const server = createServer(async (request, response) => {
@@ -69,8 +76,12 @@ export function startComfy(port = 0) {
         if (answers[pathname]) return json(response, answers[pathname]());
         response.writeHead(404).end();
     });
-    // The socket is accepted and then says nothing, as with an idle ComfyUI
+    // The socket is accepted and then says only what the walk tells it to, with `say`
+    const sockets = new Set();
+    server.say = (data) => sockets.forEach((socket) => socket.write(frame(data)));
     server.on('upgrade', (request, socket) => {
+        sockets.add(socket);
+        socket.on('close', () => sockets.delete(socket));
         const accept = createHash('sha1').update(`${request.headers['sec-websocket-key']}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest('base64');
         socket.write(`HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`);
         socket.on('error', () => {});

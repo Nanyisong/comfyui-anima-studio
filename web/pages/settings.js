@@ -35,6 +35,8 @@ export class SettingsPage {
             this.studio.save();
         });
         fields.blurPreviews.addEventListener('change', () => this.studio.page('generate').setBlur(fields.blurPreviews.checked));
+        $('decoderGet').addEventListener('click', () => this.studio.components.start('preview'));
+        this.studio.components.watchers.push(() => this.showDecoder());
         $('settingsOpen').addEventListener('click', () => this.open());
         $('settingsClose').addEventListener('click', () => this.dialog.close());
         // A click on the dim around the window closes it
@@ -42,6 +44,15 @@ export class SettingsPage {
         $('widthsReset').addEventListener('click', () => resetWidths(this.studio));
         $('civitaiKeySave').addEventListener('click', () => this.#saveKey());
         this.#drawFeatures();
+    }
+
+    // Without its file the sharper preview is the plain one, and nothing else would tell
+    showDecoder() {
+        const file = this.studio.components.stateOf('preview');
+        $('decoderSetup').hidden = !file || file.state === 'present';
+        if (!file) return;
+        $('decoderState').textContent = file.state === 'missing' ? t('settings.decoderMissing') : file.text;
+        $('decoderGet').hidden = !['missing', 'error'].includes(file.state);
     }
 
     open() {
