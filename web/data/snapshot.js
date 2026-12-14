@@ -24,9 +24,10 @@ export function snapshotOf(values, preset, seed, from) {
         controlCut: values.controlCut, controlBlur: values.controlBlur,
         controlDepthSize: values.controlDepthSize, controlDepthNorm: values.controlDepthNorm,
         regionsOn: values.regionsOn,
-        ...(values.regionsOn && { regions: from.regions, regionsSoft: values.regionsSoft, regionsClose: values.regionsClose }),
+        ...(values.regionsOn && { regions: from.regions, regionsPrefix: from.regionsPrefix, regionsSoft: values.regionsSoft, regionsClose: values.regionsClose }),
         refOn: values.refOn,
         ...(values.refOn && {
+            refKind: values.refKind, refFidelity: values.refFidelity,
             refImage: values.refImage, refImage2: values.refImage2,
             refStrength: values.refStrength, refGuidance: values.refGuidance,
         }),

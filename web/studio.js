@@ -9,6 +9,7 @@ import { mountLanguage } from './blocks/language.js';
 import { mountResizing } from './blocks/resize.js';
 import { mountSections, showTab } from './blocks/tabs.js';
 import { initTags } from './blocks/tags.js';
+import { OwnTags } from './blocks/own-tags.js';
 import { ComfyApi } from './comfy/api.js';
 import { discover } from './comfy/capabilities.js';
 import { fetchTags } from './comfy/library.js';
@@ -23,7 +24,9 @@ import { expandSettings, missingLists } from './data/templates.js';
 import { LoraCatalog } from './lora/catalog.js';
 import { cleanOff, pageIfOff, silence } from './data/features.js';
 import { CanvasPage } from './pages/canvas.js';
+import { CharacterCards } from './blocks/character-cards.js';
 import { CaptionPage } from './pages/caption.js';
+import { CharactersPage } from './pages/characters.js';
 import { DetailPage } from './pages/detail.js';
 import { FilePage } from './pages/file.js';
 import { GeneratePage } from './pages/generate.js';
@@ -38,6 +41,8 @@ import { t } from './i18n/index.js';
 
 // What the templates have dealt, kept over a reload
 const DECKS = 'anima_studio_decks';
+// The next line of each list that is taken in order
+const ORDER = 'anima_studio_order';
 
 const SESSION_KEY = 'anima_studio';
 
@@ -68,9 +73,11 @@ export class Studio {
         this.preferences = new SettingsPage(this);
         this.gallery = null;
         this.viewer = null;
+        this.characterCards = new CharacterCards(this);
         this.pages = [
             new GeneratePage(this), new CanvasPage(this), new I2iPage(this), new UpscalePage(this), new DetailPage(this), new InpaintPage(this),
-            new CaptionPage(this), new FilePage(this), new ListsPage(this), new LibraryPage(this), new LoraPage(this),
+            new CaptionPage(this), new FilePage(this), new ListsPage(this), new CharactersPage(this), new LibraryPage(this),
+            new LoraPage(this),
         ];
     }
 
@@ -117,13 +124,23 @@ export class Studio {
     }
 
     // The settings of one run with its templates filled in. A fixed seed always picks the
-    // same; with a random one the picks are dealt like cards, so that none comes in a streak
-    fill(seed) {
-        if (!this.fields.randomSeed.checked) return expandSettings(this.values, this.lists, seed);
-        const decks = JSON.parse(localStorage.getItem(DECKS)) ?? {};
-        const filled = expandSettings(this.values, this.lists, seed, decks);
-        localStorage.setItem(DECKS, JSON.stringify(decks));
+    // same; with a random one the picks are dealt like cards, so that none comes in a streak.
+    // Lists taken in order move on only for the fields of `moves`
+    fill(seed, moves = []) {
+        const decks = this.fields.randomSeed.checked ? JSON.parse(localStorage.getItem(DECKS)) ?? {} : undefined;
+        const order = { at: this.orderAt(), moves };
+        const filled = expandSettings(this.values, this.lists, seed, decks, order);
+        if (decks) localStorage.setItem(DECKS, JSON.stringify(decks));
+        if (moves.length) localStorage.setItem(ORDER, JSON.stringify(order.at));
         return filled;
+    }
+
+    orderAt() {
+        return JSON.parse(localStorage.getItem(ORDER)) ?? {};
+    }
+
+    setOrderAt(list, position) {
+        localStorage.setItem(ORDER, JSON.stringify({ ...this.orderAt(), [list]: position }));
     }
 
     // The LoRAs of a run, each with the file ComfyUI loads for its name
@@ -237,9 +254,12 @@ export class Studio {
         mountGallery(this);
         this.#listen();
         this.components.mount();
-        // Without a tagger there are no tags to offer, only the names of the lists
-        fetchTags().then((tags) => {
-            initTags(this.form.element, tags, this.page('lists').names);
+        // Without a tagger there are only the tags of the user's own and the names of the lists
+        const tags = new OwnTags();
+        tags.mount();
+        initTags(this.form.element, () => tags.all, this.page('lists').names);
+        fetchTags().then((known) => {
+            tags.common = known;
         });
         // After the lists of models and LoRAs, which a preset chooses from
         this.page('generate').mountPresets();

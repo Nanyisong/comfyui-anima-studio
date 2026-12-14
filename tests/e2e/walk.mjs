@@ -509,7 +509,7 @@ await check('upscale removed', stored(".upscaleImage"));
 
 // Painting with the pointer, undo
 await tab('inpaint');
-await q("const c = document.querySelector('#paintCanvas'); c.setPointerCapture = () => {}; const b = c.getBoundingClientRect(); const at = (type, dx) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, clientX: b.left + dx, clientY: b.top + 20, pointerId: 1 })); at('pointerdown', 20); at('pointermove', 40); at('pointerup', 40)");
+await q("const c = document.querySelector('#paintCanvas'); c.setPointerCapture = () => {}; const b = c.getBoundingClientRect(); const at = (type, dx) => c.dispatchEvent(new PointerEvent(type, { bubbles: true, button: 0, buttons: type === 'pointerup' ? 0 : 1, clientX: b.left + dx, clientY: b.top + 20, pointerId: 1 })); at('pointerdown', 20); at('pointermove', 40); at('pointerup', 40)");
 await check('stroke painted', stored(".inpaintStrokes.length"));
 await click('#paintUndo', 500);
 await check('stroke undone', stored(".inpaintStrokes.length"));

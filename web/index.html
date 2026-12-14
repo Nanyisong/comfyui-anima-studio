@@ -31,6 +31,7 @@
                 <button type="button" data-tab="caption" data-i18n="nav.caption"></button>
                 <button type="button" data-tab="file" data-i18n="nav.file"></button>
                 <button type="button" data-tab="lists" data-i18n="nav.lists"></button>
+                <button type="button" data-tab="characters" data-i18n="nav.characters"></button>
             </div>
         </section>
         <section>
@@ -70,6 +71,7 @@
             <button type="button" id="presetCancel" data-i18n-title="common.cancel">✕</button>
         </div>
         <label><span data-i18n="gen.prompt"></span><textarea name="prompt" rows="7"></textarea></label>
+        <div id="orderedLists"></div>
         <label><span data-i18n="gen.negative"></span><textarea name="negative" rows="3"></textarea></label>
         <div class="row">
             <label><span data-i18n="gen.ratio"></span><select name="ratio"></select></label>
@@ -107,11 +109,24 @@
             <summary><input type="checkbox" name="turbo" data-i18n-label="gen.turboOn"> Turbo</summary>
             <label><span data-i18n="gen.turboStrength"></span><input type="number" name="turboStrength" step="0.05"></label>
         </details>
+        <details id="charactersBlock">
+            <summary><span data-i18n="characters.title"></span> <span class="note" id="charactersNote"></span></summary>
+            <p class="hint" id="characterEmpty" data-i18n="characters.empty"></p>
+            <input type="search" id="characterSearch" data-i18n-placeholder="characters.search" data-i18n-label="characters.search" hidden>
+            <div class="lora-results" id="characterCards"></div>
+            <p class="hint" id="characterNone" data-i18n="characters.none" hidden></p>
+            <div class="row" id="characterActions" hidden>
+                <button type="button" id="characterPrompt" data-i18n="characters.toPrompt"></button>
+                <button type="button" id="characterReference" data-i18n="characters.toReference" hidden></button>
+            </div>
+            <button type="button" id="characterManage" data-i18n="characters.manage"></button>
+        </details>
         <details id="regionsBlock">
             <summary><input type="checkbox" name="regionsOn" data-i18n-label="regions.on"> <span data-i18n="regions.title"></span> <span class="note" id="regionsNote"></span></summary>
             <p class="hint" id="regionsMissing" data-i18n="regions.missing" hidden></p>
             <div id="regionsFrame"></div>
             <button type="button" id="regionsAdd" data-i18n="regions.add"></button>
+            <label><span data-i18n="regions.prefix"></span><textarea name="regionsPrefix" rows="2" data-i18n-placeholder="regions.prefixHint"></textarea></label>
             <div id="regionsList"></div>
             <p class="hint" id="regionsMany" data-i18n="regions.many" hidden></p>
             <label class="check"><input type="checkbox" name="regionsSoft"> <span data-i18n="regions.soft"></span></label>
@@ -176,6 +191,21 @@
         </details>
         <details id="referenceBlock">
             <summary><input type="checkbox" name="refOn" data-i18n-label="ref.on"> <span data-i18n="ref.title"></span> <span class="note" id="refNote"></span></summary>
+            <label><span data-i18n="ref.kind"></span><select name="refKind">
+                <option value="adapter">Anima Ref Adapter</option>
+                <option value="snapref">SnapRef v3</option>
+                <option value="roleref">Anima Role Ref KV</option>
+            </select></label>
+            <div id="refSetup" hidden>
+                <div id="refNodes">
+                    <p class="hint"><span id="refNodesHint"></span> <a id="refRepository" target="_blank" rel="noopener noreferrer">GitHub</a></p>
+                    <code id="refCommand"></code>
+                </div>
+                <div class="row" id="refWeights">
+                    <span><span data-i18n="ref.weights"></span> <span id="refWeightsState"></span></span>
+                    <button type="button" id="refGet" data-i18n="components.get"></button>
+                </div>
+            </div>
             <label class="drop" id="refDrop"><span data-i18n="ref.drop"></span><b data-i18n="image.choose"></b>
                 <input type="file" id="refFile" accept="image/*">
             </label>
@@ -186,19 +216,26 @@
             </div>
             <label><span class="valued"><span data-i18n="ref.strength"></span><output id="refStrengthValue"></output></span>
                 <input type="range" name="refStrength" min="0.2" max="1.5" step="0.05"></label>
-            <label><span class="valued"><span data-i18n="ref.guidance"></span><output id="refGuidanceValue"></output></span>
+            <label data-kind="snapref"><span class="valued"><span data-i18n="ref.fidelity"></span><output id="refFidelityValue"></output></span>
+                <input type="range" name="refFidelity" min="0" max="1" step="0.05"></label>
+            <label data-kind="adapter"><span class="valued"><span data-i18n="ref.guidance"></span><output id="refGuidanceValue"></output></span>
                 <input type="range" name="refGuidance" min="1" max="6" step="0.5"></label>
-            <p class="hint" data-i18n="ref.second"></p>
-            <label class="drop" id="ref2Drop"><span data-i18n="ref.drop2"></span><b data-i18n="image.choose"></b>
-                <input type="file" id="ref2File" accept="image/*">
-            </label>
-            <img class="picture" id="ref2Preview" alt="" hidden>
-            <div class="row">
-                <button type="button" id="ref2Take" data-i18n="image.takeResult"></button>
-                <button type="button" id="ref2Remove" hidden data-i18n="common.remove"></button>
+            <div data-kind="adapter snapref">
+                <p class="hint" data-kind="adapter" data-i18n="ref.second"></p>
+                <p class="hint" data-kind="snapref" data-i18n="ref.secondSnap"></p>
+                <label class="drop" id="ref2Drop"><span data-i18n="ref.drop2"></span><b data-i18n="image.choose"></b>
+                    <input type="file" id="ref2File" accept="image/*">
+                </label>
+                <img class="picture" id="ref2Preview" alt="" hidden>
+                <div class="row">
+                    <button type="button" id="ref2Take" data-i18n="image.takeResult"></button>
+                    <button type="button" id="ref2Remove" hidden data-i18n="common.remove"></button>
+                </div>
             </div>
             <details class="help"><summary data-i18n="common.how"></summary>
-                <p class="hint" data-i18n="ref.hint"></p>
+                <p class="hint" data-kind="adapter" data-i18n="ref.hint"></p>
+                <p class="hint" data-kind="snapref" data-i18n="ref.hintSnap"></p>
+                <p class="hint" data-kind="roleref" data-i18n="ref.hintRole"></p>
             </details>
         </details>
         <details id="autoDetailBlock">
@@ -322,6 +359,11 @@
                 <label><span data-i18n="rework.denoise"></span><input type="number" name="inpaintDenoise" min="0.05" max="1" step="0.05"></label>
                 <label><span data-i18n="inpaint.context"></span><input type="number" name="inpaintContext" min="1" max="8" step="0.25"></label>
             </div>
+            <label class="check"><input type="checkbox" name="inpaintWhole"> <span data-i18n="inpaint.whole"></span></label>
+            <label><span data-i18n="inpaint.size"></span><select name="inpaintSize">
+                <option value="0" data-i18n="inpaint.sizeAuto"></option><option value="768">768</option><option value="1024">1024</option><option value="1280">1280</option><option value="1536">1536</option><option value="2048">2048</option>
+            </select></label>
+            <p class="hint redraw-restart" hidden data-i18n="inpaint.restart"></p>
             <label class="check"><input type="checkbox" name="inpaintGuide"> <span data-i18n="inpaint.guide"></span></label>
             <details class="help"><summary data-i18n="common.how"></summary>
                 <p class="hint" data-i18n="inpaint.hint"></p>
@@ -365,7 +407,12 @@
             <label data-tool="mask sketch rect whole extend places"><span data-i18n="canvas.prompt"></span><textarea name="canvasPrompt" rows="4" data-i18n-placeholder="rework.promptHint"></textarea></label>
             <label data-tool="mask sketch" data-follow="patch"><span class="valued"><span data-i18n="canvas.strength"></span><output></output></span><input type="range" name="canvasDenoise" min="0.05" max="1" step="0.05"></label>
             <label data-tool="rect"><span class="valued"><span data-i18n="canvas.strength"></span><output></output></span><input type="range" name="canvasRectDenoise" min="0.05" max="1" step="0.05"></label>
-            <label data-tool="mask sketch" data-follow="patch"><span class="valued"><span data-i18n="inpaint.context"></span><output></output></span><input type="range" name="canvasContext" min="1" max="8" step="0.25"></label>
+            <label data-tool="mask sketch rect" data-follow="patch"><span class="valued"><span data-i18n="inpaint.context"></span><output></output></span><input type="range" name="canvasContext" min="1" max="8" step="0.25"></label>
+            <label class="check" data-tool="mask sketch rect extend" data-follow="patch"><input type="checkbox" name="canvasWhole"> <span data-i18n="inpaint.whole"></span></label>
+            <label data-tool="mask sketch rect extend" data-follow="patch"><span data-i18n="inpaint.size"></span><select name="canvasSize">
+                <option value="0" data-i18n="inpaint.sizeAuto"></option><option value="768">768</option><option value="1024">1024</option><option value="1280">1280</option><option value="1536">1536</option><option value="2048">2048</option>
+            </select></label>
+            <p class="hint redraw-restart" hidden data-i18n="inpaint.restart"></p>
             <label data-tool="whole"><span class="valued"><span data-i18n="canvas.strength"></span><output></output></span><input type="range" name="canvasI2iDenoise" min="0.05" max="1" step="0.05"></label>
             <label data-tool="whole"><span class="valued"><span data-i18n="canvas.factor"></span><output></output></span><input type="range" name="canvasI2iFactor" min="1" max="4" step="0.25"></label>
             <label data-tool="sketch" data-follow="colours"><span class="valued"><span data-i18n="canvas.strength"></span><output></output></span><input type="range" name="canvasFollowDenoise" min="0.3" max="1" step="0.05"></label>
@@ -435,6 +482,9 @@
             <label><span data-i18n="lists.text"></span><textarea id="listText" rows="14" spellcheck="false"></textarea></label>
             <p class="hint" id="listCount"></p>
             <button type="button" id="listInsert" data-i18n="lists.insert"></button>
+            <button type="button" id="listInsertOrdered" data-i18n="lists.insertOrdered"></button>
+            <button type="button" id="listLoad" data-i18n="lists.load"></button>
+            <input type="file" id="listFile" accept=".txt,.csv,text/plain" hidden>
             <button type="button" id="listSample" data-i18n="lists.sample"></button>
             <p id="listResult"></p>
             <details>
@@ -452,6 +502,38 @@
             <details class="help"><summary data-i18n="common.how"></summary>
                 <p class="hint" data-i18n="lists.hint"></p>
             </details>
+        </div>
+        <div class="tab" id="tabCharacters" hidden>
+            <input type="search" id="characterShelfSearch" data-i18n-placeholder="characters.search" data-i18n-label="characters.search" hidden>
+            <div class="lora-results" id="characterShelf"></div>
+            <p class="hint" id="characterShelfNone" data-i18n="characters.none" hidden></p>
+            <div class="row" id="characterShelfActions" hidden>
+                <button type="button" id="characterEdit" data-i18n="characters.edit"></button>
+                <button type="button" id="characterDelete" data-i18n="characters.delete"></button>
+            </div>
+            <button type="button" id="characterNew" data-i18n="characters.new"></button>
+            <div id="characterForm" hidden>
+                <label><span data-i18n="characters.name"></span><input type="text" id="characterName"></label>
+                <label><span data-i18n="characters.tags"></span><textarea id="characterTags" rows="3"></textarea></label>
+                <div id="characterLorasBlock">
+                    <span data-i18n="characters.loras"></span>
+                    <div id="characterPicker"></div>
+                    <button type="button" id="characterLorasTake" data-i18n="characters.takeLoras"></button>
+                </div>
+                <label class="drop" id="characterDrop"><span data-i18n="characters.drop"></span><b data-i18n="image.choose"></b>
+                    <input type="file" id="characterFile" accept="image/*">
+                </label>
+                <img class="picture" id="characterPreview" alt="" hidden>
+                <div class="row">
+                    <button type="button" id="characterTake" data-i18n="image.takeResult"></button>
+                    <button type="button" id="characterRemove" hidden data-i18n="common.remove"></button>
+                </div>
+                <div class="row">
+                    <button type="button" id="characterSave" data-i18n="common.save"></button>
+                    <button type="button" id="characterCancel" data-i18n="characters.cancel"></button>
+                </div>
+            </div>
+            <p class="hint" data-i18n="characters.hint"></p>
         </div>
         <div class="tab" id="tabLibrary" hidden>
             <input type="search" id="shelfSearch" data-i18n-placeholder="library.searchHint" data-i18n-label="library.search">
@@ -530,6 +612,13 @@
                 <label><span data-i18n="settings.clip"></span><select name="clipModel"></select></label>
                 <label><span data-i18n="settings.vae"></span><select name="vaeModel"></select></label>
                 <label class="check"><input type="checkbox" name="allModels"> <span data-i18n="settings.allModels"></span></label>
+            </fieldset>
+            <fieldset>
+                <legend data-i18n="tags.title"></legend>
+                <p class="hint" data-i18n="tags.hint"></p>
+                <textarea id="ownTags" rows="5" data-i18n-label="tags.title"></textarea>
+                <label><span data-i18n="tags.load"></span><input type="file" id="ownTagsFile" accept=".txt,.csv"></label>
+                <p class="hint" id="ownTagsState"></p>
             </fieldset>
             <fieldset>
                 <legend data-i18n="components.title"></legend>
@@ -632,9 +721,12 @@
                 <b data-i18n="canvas.variants"></b>
                 <div id="canvasStrip"></div>
                 <span class="hint" data-i18n="canvas.arrows"></span>
-                <span class="gap"></span>
-                <button type="button" id="canvasDiscard" data-i18n="canvas.discard"></button>
-                <button type="button" id="canvasKeep" data-i18n="canvas.keep"></button>
+                <div id="canvasVariantButtons">
+                    <button type="button" id="canvasDiscard" data-i18n="canvas.discard"></button>
+                    <button type="button" id="canvasSaveOne" data-i18n="canvas.saveOne"></button>
+                    <button type="button" id="canvasSaveAll" data-i18n="canvas.saveAll"></button>
+                    <button type="button" id="canvasKeep" data-i18n="canvas.keep"></button>
+                </div>
             </div>
         </section>
         <section class="brush" id="paint" hidden>

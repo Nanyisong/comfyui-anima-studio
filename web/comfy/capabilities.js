@@ -28,10 +28,11 @@ export async function discover(api) {
     // Told apart by the name; the newest comes last
     const inpaintWeights = lllite.filter((name) => /anima.*inpaint/i.test(name)).sort().pop() ?? '';
 
-    // Its newest inputs: a ComfyUI not restarted since an update has a node that would leave
-    // further regions or the close contact out without a word
+    // Their newest inputs: a ComfyUI not restarted since an update has nodes that would leave
+    // further regions or the close contact out without a word, or fail in the detailer
     const hasRegionsNode = await has('AnimaStudioRegions', `text_${MAX_BLOCKS}`)
-        && await has('AnimaStudioRegions', 'close_contact');
+        && await has('AnimaStudioRegions', 'close_contact')
+        && await has('AnimaStudioDetail', 'regions');
 
     const vaeFiles = await offered('VAELoader', 'vae_name');
     const [tagger = ''] = await offered('AnimaStudioTagger', 'model');
@@ -47,6 +48,17 @@ export async function discover(api) {
         : '';
     const depthModels = await offered('LoadDA3Model', 'model_name');
 
+    // The character references: whether the node is there, and the newest of its weights.
+    // Full precision goes before FP8
+    const newest = (pattern) => loraFiles.filter((name) => pattern.test(name))
+        .sort((a, b) => version(a) - version(b) || /fp8/i.test(b) - /fp8/i.test(a)).pop() ?? '';
+    const references = {
+        adapter: { hasNode: await has('AnimaRefAdapter', 'lora_name'), weights: newest(/anima_ref_adapter/i) },
+        snapref: { hasNode: await has('SnapRefSimple', 'adapter'), weights: newest(/snapref_v3/i) },
+        // Later versions are trained for a pose picture, which the studio does not give
+        roleref: { hasNode: await has('AnimaRoleRefKVApply', 'adapter'), weights: newest(/anima-role-ref-kv-v2/i) },
+    };
+
     return {
         models,
         clipFiles: await offered('CLIPLoader', 'clip_name'),
@@ -55,11 +67,11 @@ export async function discover(api) {
         samplers,
         schedulers,
         controlWeights,
-        // The character adapter of ComfyUI-Anima-Ref-Adapter, the newest version
-        refWeights: (await offered('AnimaRefAdapter', 'lora_name'))
-            .filter((name) => /anima_ref_adapter/i.test(name) && loraFiles.includes(name)).sort((a, b) => version(a) - version(b)).pop() ?? '',
+        references,
         inpaintWeights,
         hasRegionsNode,
+        // The choice of what a redraw sees and of its size
+        hasRedrawOptions: await has('AnimaStudioDetail', 'exact_size'),
         tagger,
         describer,
         hasStudioNode,

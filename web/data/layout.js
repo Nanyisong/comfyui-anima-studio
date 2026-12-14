@@ -1,6 +1,8 @@
 // Regional prompting: each block is a rectangle with a text of its own, and the node of the
 // studio draws in it what is written.
 
+import { appendPrompt } from './prompt.js';
+
 export const MAX_BLOCKS = 8;
 // Up to here the regions were measured to hold; with more they are offered with a warning
 export const SAFE_BLOCKS = 4;
@@ -31,7 +33,7 @@ export function newBlock(blocks) {
 }
 
 // What a generation is to do with the blocks, null when none of them says anything
-export function regionsOf({ regionsOn, regions }) {
+export function regionsOf({ regionsOn, regions, regionsPrefix = '' }) {
     const told = (regionsOn ? cleanBlocks(regions) : []).filter((block) => block.text.trim());
-    return told.length ? told : null;
+    return told.length ? told.map((block) => ({ ...block, text: appendPrompt(regionsPrefix, block.text) })) : null;
 }

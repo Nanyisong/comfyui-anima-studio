@@ -66,6 +66,24 @@ def divide(masks, boxes):
     return divided
 
 
+def region_for(spot, regions):
+    """The region most of a spot's mask [H, W] lies in, None if most of it lies in none.
+    `regions` are dicts with x, y, w, h in shares of the picture."""
+    if not regions:
+        return None
+    height, width = spot.shape
+    boxes = [(each["x"], each["y"], each["w"], each["h"]) for each in regions]
+    masks = []
+    for x, y, w, h in boxes:
+        mask = spot.new_zeros(height, width)
+        mask[round(y * height):round((y + h) * height), round(x * width):round((x + w) * width)] = 1
+        masks.append(mask)
+    solid = spot > 0.5
+    held = [float(mask[solid].sum()) for mask in divide(masks, boxes)]
+    best = max(range(len(regions)), key=held.__getitem__, default=None)
+    return regions[best] if best is not None and held[best] > 0.5 * float(solid.sum()) else None
+
+
 def places_of(boxes):
     """Where each rectangle lies, in words; counted from the left when two would share them."""
     found = []

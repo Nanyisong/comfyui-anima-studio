@@ -31,25 +31,31 @@ The bar on the left has sections; a name unfolds its pages.
 - **Generation**: prompt, size, seed, model, Turbo, presets, ControlNet, a grid of variants of
   one setting. The detailer and upscale can run after every picture, and *Repeat* keeps
   generating.
-  **Regional Prompter**: draw boxes and write what is in each. **Character reference**: draws the
-  character of a picture, or two of two, in a new scene.
+  **Characters**: a card made on the Characters tab is put into the prompt, a box or the reference
+  in one press.
+  **Regional Prompter**: draw boxes and write what is in each; the detailer and the upscale that
+  run after it keep to the boxes too. **Character reference**: draws the
+  character of a picture, or two of two, in a new scene, by one of three node packs of your choice.
 - **Canvas**: one picture worked on in steps. Redraw what is painted (the mask can also be
   chosen by words), a rectangle or the whole picture, draw from a colour sketch (over a picture
   or on a white sheet), extend the frame, redraw faces and hands. Every step gives variants to
-  choose from, with history and a before/after curtain. Variants and steps are temporary files
+  choose from, with history and a before/after curtain. One variant or all of them can go to the gallery. Variants and steps are temporary files
   of ComfyUI and are gone after its restart: *Save* puts the picture into the gallery.
 - **img2img**: a new picture over a ready one.
 - **Detailer**: finds faces, hands or anything named and redraws each place in a large size.
-- **Inpaint**: redraws what is painted over; a colour sketch can be painted and redrawn.
+- **Inpaint**: redraws what is painted over; a colour sketch can be painted and redrawn. The redraw size can
+  be chosen, and the model can be shown the whole picture (on the canvas too).
 - **Upscale**: enlarges a picture and redraws its details in tiled VAE passes.
 - **Describe**: a prompt from a picture: booru tags or sentences.
 - **From file**: reads the prompt and settings from a picture made by this page, ComfyUI,
   A1111/Forge, NovelAI, InvokeAI, SwarmUI or Fooocus.
 - **Lists**: lists for prompt templates, and the check of a list.
+- **Characters**: cards with the tags, LoRAs and picture of a character. The check of a list makes one of a
+  line and its picture in one press.
 - **Library** and **Compare**: your LoRAs with cards, downloads from Civitai, order, and
   comparing LoRAs by weights and prompts.
 - **Settings**: language, blur of previews for adults, the sound, the Civitai key, the files of
-  the loaders, the components, and switches for the pages and blocks you do not use.
+  the loaders, your own tags, the components, and switches for the pages and blocks you do not use.
 
 The edges of the columns can be dragged; a double press gives the width back. Several tabs of
 the studio share the settings. Ctrl+Enter starts the open page, Ctrl+V pastes a copied picture wherever one is chosen.
@@ -66,6 +72,8 @@ The model files below, except the VACE weights and the describer, can be downloa
 | ControlNet | ComfyUI-Anima-LLLite nodes and Anima LLLite weights |
 | Regional Prompter: rectangles with a text each, drawn inside them | nothing |
 | Character reference | [ComfyUI-Anima-Ref-Adapter](https://github.com/ElectronGirl/ComfyUI-Anima-Ref-Adapter) nodes and `anima_ref_adapter_v2_r64.safetensors` from [ElectronGirl/anima-ref-adapter](https://huggingface.co/ElectronGirl/anima-ref-adapter) in `models/loras` (the weights are non-commercial) |
+| Character reference by SnapRef, chosen in the block | [SnapRef](https://github.com/ArcAnima/SnapRef) nodes and `snapref_v3.safetensors` from [0ppxnhximxr/snapref-v3](https://huggingface.co/0ppxnhximxr/snapref-v3) in `models/loras` (the weights are non-commercial) |
+| Character reference by Role Ref, chosen in the block, one character | the files of the [comfyui folder of Anima-Role-Ref-KV](https://huggingface.co/AnticPan/Anima-Role-Ref-KV/tree/main/comfyui) in `custom_nodes/anima-role-ref-kv` and `anima-role-ref-kv-v2.0.safetensors` from the same repository in `models/loras` (the weights are non-commercial) |
 | Canvas: mask by words and redrawing of faces and hands | the SAM3 file of the detailer |
 | Canvas: a sketch followed by its lines | an Anima LLLite ControlNet and the LLLite nodes |
 | VACE ControlNet (experimental) | ComfyUI-Advanced-ControlNet with Anima VACE support (PineCookie's `fix/anima-vace-hardening` branch) and VACE weights, such as `TaihoC/Anima-ControlNet-VACE-Depth` or `khanghy1000/Anima-ControlNet-VACE-Canny` (the Canny weights are non-commercial) |
@@ -75,6 +83,8 @@ The model files below, except the VACE weights and the describer, can be downloa
 | Upscale model (optional) | any model in `models/upscale_models` |
 | Booru tags and tag completion | `onnxruntime` and a WD tagger folder in `models/taggers` with `model.onnx` and `selected_tags.csv`, such as `SmilingWolf/wd-eva02-large-tagger-v3` |
 | Descriptions in sentences | a Qwen3-VL text encoder |
+
+Your own tags for completion are typed in the settings or loaded from a `.txt` or `.csv` file; they need no tagger.
 
 ## LoRAs
 
@@ -102,6 +112,11 @@ not picked. With a fixed seed the picks follow it, so a picture can be made agai
 between fewer than ten is dealt like cards, so that none comes again before the rest had its turn. The starter lists
 (characters of grown-ups only, artists, styles and so on) take their tags from
 [Laxhar/noob-wiki](https://huggingface.co/datasets/Laxhar/noob-wiki) (Apache-2.0).
+
+`{>list name}` takes the lines in order instead: each generation the next one, after the last the first again. To run
+prompts from a file, load a `.txt` with one prompt a line on the **Lists** tab, press **Insert in order** and set the
+number of runs. Under the prompt you see which line comes next and can change it. Only the Generation tab moves a list
+on: reworking a picture does not use a line up.
 
 ## Where things are kept
 

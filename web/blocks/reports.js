@@ -44,7 +44,7 @@ export class RunReports {
         }
         if (snapshot.canvas) {
             this.studio.page('canvas').arrived(snapshot, outputs[SAVE_NODE]?.images?.[0]);
-            this.#ended(history.status);
+            this.#ended(history.status, undefined, outputs.inpaint?.sizes);
             return;
         }
         const places = outputs.spots?.spots?.[0];
@@ -72,12 +72,17 @@ export class RunReports {
             this.studio.stage.result();
             if (snapshot.grid) generate.grid.arrived(snapshot.grid, { name, url: imageUrl(image), settings: snapshot, favorite: false });
         }
-        this.#ended(status, outputs.detail?.found?.[0]);
+        this.#ended(status, outputs.detail?.found?.[0], outputs.inpaint?.sizes);
     }
 
-    // How a run went; `found` is how many places the detailer has redrawn
-    #ended(status, found) {
+    // How a run went; `found` is how many places the detailer has redrawn, `sizes` in what
+    // size the inpaint drew its piece
+    #ended(status, found, sizes) {
         if (status.status_str === 'success') {
+            if (sizes?.length) {
+                this.studio.status(t('reports.inpainted', { size: sizes.join(', ') }));
+                return;
+            }
             this.studio.status(found === undefined ? t('reports.done')
                 : found ? t('reports.detailed', { count: found })
                     : t('reports.noSpots'));

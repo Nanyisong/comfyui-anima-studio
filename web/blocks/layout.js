@@ -11,8 +11,8 @@ export class LayoutBlock {
     // Whether ComfyUI has the node of the regions in its present form
     missing = false;
 
-    constructor(studio) {
-        this.studio = studio;
+    constructor(studio, characters) {
+        Object.assign(this, { studio, characters });
     }
 
     // The node is part of the studio, but ComfyUI has it only after a restart
@@ -117,6 +117,19 @@ export class LayoutBlock {
         });
         const row = element('div', { className: `region-fields region${index}` });
         row.append(element('span', { className: 'region-number', textContent: index + 1 }), text, remove);
-        return row;
+        const names = this.characters?.names ?? [];
+        if (!names.length) return row;
+        const select = element('select', { className: 'region-character' });
+        select.append(new Option(t('characters.choose'), ''), ...names.map((name) => new Option(name, name)));
+        select.addEventListener('change', () => {
+            if (!select.value) return;
+            text.value = this.characters.use(select.value);
+            this.#change(index, { text: text.value });
+            this.#boxes[index].querySelector('.region-caption').textContent = text.value;
+            select.value = '';
+        });
+        const whole = element('div', { className: 'region-card' });
+        whole.append(row, select);
+        return whole;
     }
 }

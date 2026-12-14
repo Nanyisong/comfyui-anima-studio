@@ -1,5 +1,6 @@
 // The generation tab: the prompt, the model and the blocks around a new picture.
 
+import { CharactersBlock } from '../blocks/characters.js';
 import { ControlNetBlock, controlOf } from '../blocks/control-net.js';
 import { LayoutBlock } from '../blocks/layout.js';
 import { cleanBlocks, regionsOf } from '../data/layout.js';
@@ -8,12 +9,13 @@ import { pastedPicture } from '../blocks/image-input.js';
 import { initPresets } from '../blocks/presets.js';
 import { ReferenceBlock, referenceOf } from '../blocks/reference.js';
 import { VariantsGrid } from '../blocks/variants-grid.js';
-import { $, fill } from '../core/dom.js';
+import { $, element, fill } from '../core/dom.js';
 import { DEFAULTS, knownSettings } from '../core/settings.js';
+import { withLoras } from '../data/characters.js';
 import { toggleWord } from '../data/prompt.js';
 import { LoraPicker } from '../lora/picker.js';
 import { turboFiles, TurboPicker } from '../lora/turbo.js';
-import { expandSettings } from '../data/templates.js';
+import { expandSettings, linesOf, listKey, orderedIn } from '../data/templates.js';
 import { GenerationPipeline } from '../pipelines/generation.js';
 import { CUSTOM_RATIO, followsControl, imageSize, RATIOS, upscaledSize } from '../pipelines/size.js';
 import { detailerOf, detailTargets, styled } from './detail.js';
@@ -54,7 +56,8 @@ export class GeneratePage extends Page {
 
     constructor(studio) {
         super(studio, 'generate', 'tabGenerate');
-        this.layout = new LayoutBlock(studio);
+        this.characters = new CharactersBlock(studio, this);
+        this.layout = new LayoutBlock(studio, this.characters);
         this.control = new ControlNetBlock(studio);
         this.reference = new ReferenceBlock(studio);
         this.grid = new VariantsGrid(studio, this);
@@ -81,6 +84,8 @@ export class GeneratePage extends Page {
         const { studio } = this;
         const { fields } = studio;
         this.layout.mount();
+        this.characters.onList = () => this.layout.show();
+        this.characters.mount();
         this.control.mount();
         this.reference.mount();
         document.addEventListener('paste', (event) => this.#paste(event));
@@ -234,6 +239,17 @@ export class GeneratePage extends Page {
         done();
     }
 
+    // Puts the LoRAs of a character card among those of the generation
+    addLoras(added) {
+        const { studio, values } = this;
+        const entries = added.map((lora) => studio.lora.complete({ ...lora, active: true }));
+        values.loras.splice(0, values.loras.length, ...withLoras(values.loras, entries));
+        values.lorasOn = true;
+        studio.fields.lorasOn.checked = true;
+        studio.settings.store();
+        this.lorasChanged();
+    }
+
     // So that a collapsed block still tells how many LoRAs are applied
     #showLoraCount() {
         const count = this.values.loras.filter((lora) => lora.active).length;
@@ -272,12 +288,52 @@ export class GeneratePage extends Page {
         $('customSize').hidden = !custom;
         $('megapixelsField').hidden = custom;
         this.#showNotes();
+        this.showOrder();
         const [width, height] = imageSize(values);
         $('size').textContent = `${width} × ${height}`;
         $('autoUpscaleSize').textContent = `${width} × ${height} → ${upscaledSize({ width, height }, values.upscaleFactor).join(' × ')}`;
     }
 
     // What the closed blocks hold
+    // The fields this run draws with: only they move a list taken in order on
+    #orderedFields() {
+        const { values } = this;
+        return ['prompt', 'negative', ...(values.regionsOn ? ['regionsPrefix', 'regions'] : []),
+            ...(values.autoDetail ? ['detailStyle'] : []), ...(values.autoUpscale ? ['upscalePrompt'] : [])];
+    }
+
+    // For each list the prompts take in order: which line comes next, to be changed
+    showOrder() {
+        const { values, studio } = this;
+        const box = $('orderedLists');
+        // Not from under a number being typed
+        if (box.contains?.(document.activeElement)) return;
+        const names = orderedIn([values.prompt, values.negative,
+            ...(values.regionsOn ? [values.regionsPrefix, ...cleanBlocks(values.regions).map((block) => block.text)] : [])]);
+        const lists = names.length ? Object.entries(studio.lists) : [];
+        const at = names.length ? studio.orderAt() : {};
+        box.replaceChildren(...names.flatMap((key) => {
+            const [name, text] = lists.find(([each]) => listKey(each) === key) ?? [];
+            const count = linesOf(text ?? '').length;
+            if (!count) return [];
+            const next = element('input', { type: 'number', min: 1, max: count, value: ((at[key] ?? 0) % count) + 1 });
+            next.addEventListener('change', () => {
+                studio.setOrderAt(key, Math.min(count, Math.max(1, Math.round(next.value) || 1)) - 1);
+                next.value = studio.orderAt()[key] + 1;
+            });
+            // Enter would start a generation: the field stands in the same form
+            next.addEventListener('keydown', (event) => {
+                if (event.key !== 'Enter') return;
+                event.preventDefault();
+                next.blur();
+            });
+            const row = element('label', { className: 'ordered' });
+            row.append(element('span', { textContent: t('gen.orderNext', { name }) }), next,
+                element('span', { textContent: t('gen.orderOf', { count }) }));
+            return [row];
+        }));
+    }
+
     #showNotes() {
         const { values } = this;
         const { steps, cfg } = this.studio.settings.preset();
@@ -324,8 +380,11 @@ export class GeneratePage extends Page {
         this.apply({
             // Pictures made before these blocks have no setting for them
             // ...and older ones with ControlNet gave the model the picture as it was
-            regionsOn: false, controlOn: false, refOn: false, autoDetail: false, autoUpscale: false, controlPrepare: 'none', controlCut: 0, controlBlur: 0,
+            regionsOn: false, regionsPrefix: '', controlOn: false, refOn: false, autoDetail: false, autoUpscale: false, controlPrepare: 'none',
+            controlCut: 0, controlBlur: 0,
             controlDepthSize: 1008, controlDepthNorm: 'min_max',
+            // A reference of a picture made before there was a choice was of the adapter
+            ...(snapshot.refOn && { refKind: 'adapter', refFidelity: 1 }),
             ...snapshot,
             ...(snapshot.seed !== undefined && { randomSeed: false }),
         });
@@ -341,7 +400,7 @@ export class GeneratePage extends Page {
             || (values.controlOn && !values.controlImage && t('gen.controlNoImage'))
             || (values.refOn && !values.refImage && t('gen.refNoImage'))
             || this.studio.templateProblem(values.prompt, values.negative,
-                ...(values.regionsOn ? cleanBlocks(values.regions).map((block) => block.text) : []), values.autoDetail && values.detailStyle,
+                ...(values.regionsOn ? [values.regionsPrefix, ...cleanBlocks(values.regions).map((block) => block.text)] : []), values.autoDetail && values.detailStyle,
                 values.autoUpscale && values.upscalePrompt);
     }
 
@@ -356,8 +415,12 @@ export class GeneratePage extends Page {
             studio.status(t('control.prepareFailed', { error: error.message }));
             return null;
         }
-        // The cells of a grid differ in what is varied only, so they are not dealt from the deck
-        const filled = variant ? expandSettings(values, studio.lists, seed) : studio.fill(seed);
+        // The cells of a grid differ in what is varied only: they are not dealt from the deck,
+        // and a list taken in order gives all of them the same line
+        const filled = variant
+            ? expandSettings(values, studio.lists, seed, undefined, { at: studio.orderAt() })
+            : studio.fill(seed, this.#orderedFields());
+        if (!variant) this.showOrder();
         const used = studio.runValues(filled, { seed, ...variant?.patch, controlFile });
         return {
             pipeline: new GenerationPipeline(generationParams(used)),

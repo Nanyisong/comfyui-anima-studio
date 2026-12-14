@@ -114,6 +114,9 @@ async def run(job_id, version, model, file, target):
                 expected = str((file.get("hashes") or {}).get("SHA256") or "").lower()
                 if expected and expected != digest:
                     raise Refused("server.badHash")
+                # A LoRA may have been renamed or moved to this name while the file came
+                if target.exists():
+                    raise Refused("server.fileExists", name=target.name)
                 part.replace(target)
 
                 def change(data):

@@ -1,9 +1,21 @@
 // Templates in a prompt: {list name} stands for a random line of that list, {a|b|c} for one
-// of the variants written in place. A line may hold templates of its own.
+// of the variants written in place, {>list name} for the lines of a list one after another.
+// A line may hold templates of its own.
 
 const INNERMOST = /\{([^{}]*)\}/;
 
 export const listKey = (name) => name.trim().replace(/\s+/g, ' ').toLowerCase();
+
+// {>list name} takes the lines of the list in order
+const ORDERED = /^\s*>/;
+const listName = (body) => listKey(body.replace(ORDERED, ''));
+
+// The lists the texts themselves take in order
+export const orderedIn = (texts) => [...new Set(texts.flatMap((text) => [...String(text ?? '').matchAll(/\{\s*>([^{}|]*)\}/g)]
+    .map(([, name]) => listKey(name))))];
+
+// The line of a list at a position, counted from 0; past the end it starts over
+const lineAt = (lines, position) => lines[(position ?? 0) % lines.length];
 
 // Lines that can be picked; an empty one or a # comment cannot
 export const linesOf = (text) => text.split('\n').map((line) => line.trim()).filter((line) => line && !line.startsWith('#'));
@@ -57,15 +69,16 @@ export function expander(lists, seed, deck) {
         return chosen;
     }
 
-    function choose(body, whole) {
+    function choose(body, whole, inOrder) {
         if (body.includes('|')) {
             const variants = body.split('|').map((variant) => variant.trim());
             return draw(variants.join('|'), variants);
         }
-        const key = listKey(body);
+        const key = listName(body);
         const lines = known.get(key);
         // An unknown name stays as written
         if (!lines?.length) return whole;
+        if (ORDERED.test(body)) return inOrder(key, lines);
         const used = taken.get(key) ?? new Set();
         taken.set(key, used);
         if (used.size === lines.length) used.clear();
@@ -74,7 +87,8 @@ export function expander(lists, seed, deck) {
         return line;
     }
 
-    return (text) => {
+    // `inOrder` says which line of a list taken in order is this run's
+    return (text, inOrder = (key, lines) => lines[0]) => {
         let result = text;
         let from = 0;
         // The cap ends a list that names itself
@@ -82,7 +96,7 @@ export function expander(lists, seed, deck) {
             const found = INNERMOST.exec(result.slice(from));
             if (!found) break;
             const at = from + found.index;
-            const chosen = choose(found[1], found[0]);
+            const chosen = choose(found[1], found[0], inOrder);
             if (chosen === found[0]) {
                 from = at + found[0].length;
                 continue;
@@ -113,7 +127,7 @@ export function missingLists(texts, lists) {
                 whole = `{${whole}}`;
             }
             for (const name of names || !variants ? body.split('|') : []) {
-                const key = listKey(name);
+                const key = listName(name);
                 if (!known.get(key)?.length) {
                     missing.add(key);
                 } else if (!seen.has(key)) {
@@ -128,18 +142,25 @@ export function missingLists(texts, lists) {
     return [...missing];
 }
 
-// The settings of one run with the templates of every prompt filled in
-export function expandSettings(settings, lists, seed, decks) {
+// The settings of one run with the templates of every prompt filled in. `order` has the
+// position of each list taken in order in `at`; a list met in one of the fields `moves`
+// is moved on by one, once a run, whatever the number of places it is named in
+export function expandSettings(settings, lists, seed, decks, { at = {}, moves = [] } = {}) {
+    const met = new Map();
+    const inOrder = (field) => (key, lines) => {
+        if (moves.includes(field)) met.set(key, lines.length);
+        return lineAt(lines, at[key]);
+    };
     // Each field has a deck of its own: a prompt that is not used now deals nothing from it
     const expanders = new Map();
     const shared = !decks && expander(lists, seed);
     const of = (field) => {
-        if (shared) return shared;
-        if (!expanders.has(field)) expanders.set(field, expander(lists, seed, decks[field] ??= {}));
-        return expanders.get(field);
+        if (!shared && !expanders.has(field)) expanders.set(field, expander(lists, seed, decks[field] ??= {}));
+        const expand = shared || expanders.get(field);
+        return (text) => expand(text, inOrder(field));
     };
     // The prompt goes first: what it gets does not depend on the other fields
-    const filled = Object.fromEntries(['prompt', 'negative', 'detailStyle', 'detailPrompt', 'inpaintPrompt', 'upscalePrompt', 'i2iPrompt', 'canvasPrompt']
+    const filled = Object.fromEntries(['prompt', 'negative', 'detailStyle', 'detailPrompt', 'inpaintPrompt', 'upscalePrompt', 'i2iPrompt', 'canvasPrompt', 'regionsPrefix']
         .map((name) => [name, of(name)(settings[name] ?? '')]));
     const spotted = (found) => found && {
         ...found,
@@ -148,6 +169,7 @@ export function expandSettings(settings, lists, seed, decks) {
     const detailFound = spotted(settings.detailFound);
     const canvasFound = spotted(settings.canvasFound);
     const regions = settings.regions?.map((block) => ({ ...block, text: of('regions')(block.text ?? '') }));
+    for (const [key, length] of met) at[key] = ((at[key] ?? 0) % length + 1) % length;
     return { ...settings, ...filled, detailFound, canvasFound, ...(regions && { regions }) };
 }
 

@@ -42,6 +42,13 @@ test('takes the regions with a text', () => {
     assert.equal(regionsOf({ regionsOn: false, regions: [left] }), null);
 });
 
+test('puts the pre-prompt before the text of every region that has one', () => {
+    const made = regionsOf({ regionsOn: true, regionsPrefix: 'adult woman, ', regions: [left, { ...right, text: '' }] });
+    assert.deepEqual(made.map((block) => block.text), ['adult woman, red woman']);
+    const { regions, regionsPrefix } = expandSettings({ prompt: '', regionsPrefix: '{a|a} hat', regions: [left] }, {}, 1);
+    assert.equal(regionsOf({ regionsOn: true, regions, regionsPrefix })[0].text, 'a hat, red woman');
+});
+
 const run = (settings) => {
     const studio = fakeStudio({ prompt: 'safe, 2people', regionsOn: true, regions: [left, right], ...settings });
     return new GenerationPipeline(generationParams(studio.runValues(studio.fill(1)))).graph;
@@ -63,10 +70,23 @@ test('gives the node whole rectangles, which it divides itself', () => {
     assert.deepEqual([graph.regions.inputs.mask_2, graph.region_box_1.inputs.width], [['region_mask_2', 0], graph.canvas_mask.inputs.width]);
 });
 
-test('redraws the places found with the composed prompt and the model without regions', () => {
+test('redraws a place with the text of its region alone, the rest with the common one', () => {
     const graph = run({ autoDetail: true, finder: 'sam3.safetensors' });
-    assert.deepEqual(graph.detail.inputs.positive, ['regions', 1]);
-    assert.notDeepEqual(graph.detail.inputs.model, ['regions', 0]);
+    const { positive, model, clip, regions } = graph.detail.inputs;
+    assert.deepEqual([positive, clip], [['positive', 0], ['clip', 0]]);
+    assert.notDeepEqual(model, ['regions', 0]);
+    assert.deepEqual(JSON.parse(regions), [left, right].map(({ text, ...box }) => ({ ...box, prompt: `safe, 2people, ${text}` })));
+});
+
+test('upscales in the regions, without the reference', () => {
+    const plain = run({ autoUpscale: true, upscaleRedraw: true });
+    assert.deepEqual([plain.upscale_sampler.inputs.model, plain.upscale_sampler.inputs.positive], [['regions', 0], ['regions', 1]]);
+    const referred = run({ autoUpscale: true, upscaleRedraw: true, refOn: true, refImage: { file: 'a.png' }, refModel: 'ref.safetensors' });
+    assert.deepEqual(referred.upscale_sampler.inputs.model, ['upscale_regions', 0]);
+    assert.notDeepEqual(referred.upscale_regions.inputs.model, referred.regions.inputs.model);
+    const own = run({ autoUpscale: true, upscaleRedraw: true, upscalePrompt: 'sharp' });
+    assert.deepEqual(own.upscale_sampler.inputs.positive, ['upscale_positive', 0]);
+    assert.notDeepEqual(own.upscale_sampler.inputs.model, ['regions', 0]);
 });
 
 test('leaves the graph alone while the regions are off, and fills the templates of the texts', () => {

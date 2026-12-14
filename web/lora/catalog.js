@@ -42,11 +42,12 @@ export class LoraCatalog {
         return this.available;
     }
 
-    // The LoRAs of `base`, all of them without it, that have every word of `query`
-    search({ query = '', base, limit } = {}) {
+    // The LoRAs of `base`, all of them without it, that have every word of `query`; with
+    // `unknown` also those whose base model nothing tells
+    search({ query = '', base, unknown = false, limit } = {}) {
         const words = query.toLowerCase().split(/\s+/).filter(Boolean);
         const found = this.#items.filter((item) => {
-            if (base && item.base !== base) return false;
+            if (base && item.base !== base && !(unknown && !item.base)) return false;
             const text = [item.name, item.title, ...item.tags, ...item.words].join('\n').toLowerCase();
             return words.every((word) => text.includes(word));
         });
@@ -69,6 +70,11 @@ export class LoraCatalog {
     // The ComfyUI file of a LoRA by its name, undefined if there is no such one
     fileOf(name) {
         return this.#find(name)?.file;
+    }
+
+    // The base model of a LoRA, empty if nothing tells it
+    baseOf(name) {
+        return this.#find(name)?.base ?? '';
     }
 
     // The preview of a LoRA as it is now, for entries kept from before

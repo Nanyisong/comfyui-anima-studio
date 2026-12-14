@@ -17,3 +17,14 @@ test('a file of the user is asked for under the user ComfyUI has, if it has seve
     await file.write('{}', { keepalive: true });
     assert.deepEqual(sent, [undefined, 'anna_1', 'anna_1']);
 });
+
+test('a file of the user is never taken from the cache of the browser', async () => {
+    reset();
+    const asked = [];
+    globalThis.fetch = async (url, options = {}) => {
+        asked.push(options.cache);
+        return { ok: false, status: 404 };
+    };
+    await userFile('x.json').read();
+    assert.deepEqual(asked, ['no-store']);
+});

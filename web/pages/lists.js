@@ -3,10 +3,12 @@
 
 import { initCheckView } from '../blocks/check-view.js';
 import { initLists } from '../blocks/lists-editor.js';
-import { imageUrl } from '../comfy/api.js';
+import { fetchFile, imageUrl, upload } from '../comfy/api.js';
 import { $ } from '../core/dom.js';
 import { newId } from '../core/id.js';
+import { cardName, cardWith } from '../data/characters.js';
 import { checkPage, isStyleList, STYLE_PROMPT } from '../data/check.js';
+import { isOff } from '../data/features.js';
 import { appendPrompt } from '../data/prompt.js';
 import { expandSettings, linesOf } from '../data/templates.js';
 import { GenerationPipeline } from '../pipelines/generation.js';
@@ -20,14 +22,17 @@ export class ListsPage extends Page {
     #view = null;
     // Counts the starts of a check, so that the loop of an older one stops sending
     #round = 0;
+    // Lines whose card is being made now
+    #making = new Set();
 
     constructor(studio) {
         super(studio, 'lists', 'tabLists');
     }
 
-    // The lists by name, as templates take them
+    // The lists by name, as templates take them. The generation page asks while the page
+    // is still being put together, before this one is
     get lists() {
-        return this.#editor.all();
+        return this.#editor?.all() ?? {};
     }
 
     get names() {
@@ -45,6 +50,11 @@ export class ListsPage extends Page {
             textField: $('listText'),
             count: $('listCount'),
             insert: $('listInsert'),
+            insertOrdered: $('listInsertOrdered'),
+            load: $('listLoad'),
+            file: $('listFile'),
+            // What the generation page says about the next line depends on the lists
+            onChange: () => studio.page('generate').showOrder(),
             onInsert: (template) => {
                 fields.prompt.value = appendPrompt(fields.prompt.value, template);
                 fields.prompt.dispatchEvent(new Event('input', { bubbles: true }));
@@ -53,6 +63,7 @@ export class ListsPage extends Page {
             onError: (text) => studio.status(text),
             onShow: (list) => {
                 $('checkPrompt').value = this.#promptOf(list);
+                studio.page('generate').showOrder();
             },
         });
         $('checkPrompt').addEventListener('input', () => {
@@ -78,6 +89,8 @@ export class ListsPage extends Page {
             onPick: (cell) => window.open(cell.url, '_blank'),
         });
         this.#view.render();
+        // A card of the check says whether its line is a character already
+        studio.characterCards.listen(() => this.#view.render());
         // Enter in these fields would start a generation
         for (const name of ['checkSize', 'checkFrom']) {
             fields[name].addEventListener('keydown', (event) => event.key === 'Enter' && event.preventDefault());
@@ -161,7 +174,39 @@ export class ListsPage extends Page {
     // What a card of a check can do
     #describe(cell, index) {
         const dropped = cell.dropped !== undefined;
-        return { dimmed: dropped, actions: [[dropped ? t('lists.putBack') : t('lists.dropLine'), () => this.#toggleLine(index)]] };
+        const actions = [[dropped ? t('lists.putBack') : t('lists.dropLine'), () => this.#toggleLine(index)]];
+        // An artist or a style is no character
+        if (cell.url && !isStyleList(this.values.check.list) && !isOff(this.values, 'characters')) {
+            const made = cardWith(this.studio.characterCards.cards, cell.line);
+            actions.unshift(made
+                ? [t('lists.isCharacter'), () => this.studio.status(t('characters.taken', { name: made }))]
+                : [t('lists.toCharacter'), () => this.#toCharacter(cell)]);
+        }
+        return { dimmed: dropped, actions };
+    }
+
+    // A character card of a line of the list, with the picture that was drawn for it
+    async #toCharacter({ line, url }) {
+        const { studio } = this;
+        if (this.#making.has(line)) return;
+        this.#making.add(line);
+        try {
+            const picture = await fetchFile(url);
+            if (!picture) return studio.status(t('image.fileGone'));
+            const file = `${cardName(line, {}).replace(/[\\/:*?"<>|]+/g, ' ')}.png`;
+            const image = await upload(picture, file);
+            let name;
+            const saved = await studio.characterCards.change((cards) => {
+                if (cardWith(cards, line)) return;
+                name = cardName(line, cards);
+                cards[name] = { tags: line, loras: [], image };
+            });
+            if (saved && name) studio.status(t('characters.made', { name }));
+        } catch (error) {
+            studio.status(t('image.loadFailed', { error: error.message }));
+        } finally {
+            this.#making.delete(line);
+        }
     }
 
     #toggleLine(index) {

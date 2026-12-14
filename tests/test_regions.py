@@ -67,6 +67,18 @@ class ComposeTest(unittest.TestCase):
         self.assertEqual(float(thing.sum()), 24.0)
         self.assertEqual(float(sky.sum()), 200.0 - 24.0)
 
+    def test_gives_a_spot_the_region_it_lies_in(self):
+        sky = {"x": 0, "y": 0, "w": 1, "h": 1}
+        woman = {"x": 0.0, "y": 0.0, "w": 0.6, "h": 1.0}
+        man = {"x": 0.4, "y": 0.0, "w": 0.6, "h": 1.0}
+        spot = lambda left, right: torch.zeros(10, 20).index_fill(1, torch.arange(left, right), 1.0)
+        self.assertIs(regions.region_for(spot(1, 4), [sky, woman]), woman)
+        self.assertIs(regions.region_for(spot(16, 19), [sky, woman]), sky)
+        self.assertIs(regions.region_for(spot(11, 14), [woman, man]), man)
+        self.assertIsNone(regions.region_for(spot(15, 20), [woman]))
+        # The detailer asks without regions too
+        self.assertIsNone(regions.region_for(spot(1, 4), []))
+
     def test_takes_the_rectangle_of_a_mask(self):
         mask = torch.zeros(10, 20)
         mask[2:5, 10:20] = 1

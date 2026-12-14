@@ -12,7 +12,7 @@ import { knownSettings } from '../web/core/settings.js';
 import { checkPage, checkPrompt } from '../web/data/check.js';
 import { appendPrompt, hasWord, mainText, replacePrompt, toggleWord } from '../web/data/prompt.js';
 import { gridParams, parseValues, variants } from '../web/data/variants.js';
-import { expandSettings, expander, missingLists, templateOf } from '../web/data/templates.js';
+import { expandSettings, expander, missingLists, orderedIn, templateOf } from '../web/data/templates.js';
 import { STARTER_LISTS } from '../web/data/starter-lists.js';
 import { pictureTexts, pngTexts, readSettings } from '../web/data/meta.js';
 import { snapshotOf } from '../web/data/snapshot.js';
@@ -26,6 +26,7 @@ import { GenerationPipeline } from '../web/pipelines/generation.js';
 import { captionParams } from '../web/pages/caption.js';
 import { detailParams, detailTargets, findParams } from '../web/pages/detail.js';
 import { generationParams } from '../web/pages/generate.js';
+import { DEFAULTS } from '../web/core/settings.js';
 import { inpaintParams } from '../web/pages/inpaint.js';
 import { upscaleParams } from '../web/pages/upscale.js';
 import { DetailPipeline, FindPipeline, InpaintPipeline, UpscalePipeline } from '../web/pipelines/rework.js';
@@ -507,6 +508,7 @@ test('fills every prompt of a run', () => {
 
 test('sees a list name being typed after a brace', () => {
     assert.deepEqual(listAt('1girl, {fem', 11), { start: 8, text: 'fem' });
+    assert.deepEqual(listAt('1girl, {>fem', 12), { start: 9, text: 'fem' });
     assert.equal(listAt('{a}, red', 8), null);
 });
 
@@ -623,4 +625,40 @@ test('gives a loader the name ComfyUI lists the file by', () => {
     };
     locateLoaders(graph, { clipFiles: ['anima\\qwen.safetensors'], vaeFiles: ['vae.safetensors', 'old/vae.safetensors'] });
     assert.deepEqual([graph.clip.inputs.clip_name, graph.vae.inputs.vae_name], ['anima\\qwen.safetensors', 'vae.safetensors']);
+});
+
+test('takes the lines of a list in order, one for each run', () => {
+    const lists = { Scenes: 'cafe\n# a note\n\npark\nbeach' };
+    const order = { at: {}, moves: ['prompt', 'regions'] };
+    const settings = { prompt: '1girl, {>scenes}', negative: '', i2iPrompt: '{> Scenes}', regions: [{ text: '{>scenes} at night' }] };
+    const runs = Array.from({ length: 4 }, (_, seed) => expandSettings(settings, lists, seed, {}, order));
+    assert.deepEqual(runs.map((run) => run.prompt), ['1girl, cafe', '1girl, park', '1girl, beach', '1girl, cafe']);
+    // Every place of a run gets the same line, and the list moves on once
+    assert.deepEqual(runs.map((run) => run.regions[0].text), ['cafe at night', 'park at night', 'beach at night', 'cafe at night']);
+    assert.equal(runs[1].i2iPrompt, 'park');
+    assert.deepEqual(order.at, { scenes: 1 });
+});
+
+test('leaves a list in order where it is for fields that do not move it', () => {
+    const lists = { scenes: 'cafe\npark' };
+    const order = { at: { scenes: 1 }, moves: ['prompt'] };
+    const filled = expandSettings({ prompt: '1girl', inpaintPrompt: '{>scenes}' }, lists, 1, undefined, order);
+    assert.equal(filled.inpaintPrompt, 'park');
+    assert.deepEqual(order.at, { scenes: 1 });
+    // A position from a longer list starts over
+    assert.equal(expandSettings({ prompt: '{>scenes}' }, lists, 1, undefined, { at: { scenes: 4 } }).prompt, 'cafe');
+});
+
+test('knows which lists are asked for in order', () => {
+    assert.deepEqual(orderedIn(['{>Scenes}, {hair}', '{> scenes } {>pose}', undefined]), ['scenes', 'pose']);
+    assert.deepEqual(missingLists(['{>scenes} {>nothing}'], { scenes: 'cafe' }), ['nothing']);
+});
+
+
+test('the inpaint takes a size and the sight of the whole picture only when they are chosen', () => {
+    const values = { ...DEFAULTS, prompt: 'a cafe', negative: '', loras: [], inpaintImage: { file: 'a.png' }, inpaintMask: 'm.png' };
+    const plain = buildInpaint(values).inpaint.inputs;
+    assert.deepEqual([plain.whole, plain.exact_size], [undefined, undefined]);
+    const chosen = buildInpaint({ ...values, inpaintWhole: true, inpaintSize: 1536 }).inpaint.inputs;
+    assert.deepEqual([chosen.whole, chosen.exact_size], [true, 1536]);
 });

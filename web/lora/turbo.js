@@ -11,6 +11,17 @@ const baseName = (file) => file.replaceAll('\\', '/').split('/').pop().replace(/
 
 export const turboFiles = (files) => files.filter((file) => /turbo/i.test(baseName(file)) && /anima/i.test(file));
 
+// What the picker offers: the LoRAs of Anima with the words of `query`, "turbo" without one.
+// A LoRA nothing is known about may be one of Anima: it is offered when searched for, or
+// when its file says so
+export function turboChoices(catalog, files, query) {
+    return catalog.search({ query: query || 'turbo', base: 'Anima', unknown: true }).flatMap((entry) => {
+        const file = catalog.fileOf(entry.name);
+        const fits = files.includes(file) && (query || catalog.baseOf(entry.name) || /anima/i.test(file));
+        return fits ? [{ ...entry, file, title: baseName(file) }] : [];
+    }).slice(0, SEARCH_LIMIT);
+}
+
 export class TurboPicker {
     #current;
     #searches = 0;
@@ -42,10 +53,7 @@ export class TurboPicker {
     #candidates(query) {
         const plain = (file) => ({ file, title: baseName(file), preview: '' });
         if (!this.catalog.available) return turboFiles(this.files).map(plain);
-        return this.catalog.search({ query: query || 'turbo', base: 'Anima', limit: SEARCH_LIMIT }).flatMap((entry) => {
-            const file = this.catalog.fileOf(entry.name);
-            return this.files.includes(file) ? [{ ...entry, file, title: baseName(file) }] : [];
-        });
+        return turboChoices(this.catalog, this.files, query);
     }
 
     async render() {

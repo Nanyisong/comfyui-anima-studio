@@ -86,6 +86,32 @@ test('starts a history of its own for a picture from outside, and walks it back'
     assert.deepEqual([kept.canvasSteps, kept.canvasImage], [[], null]);
 });
 
+test('keeps the strokes with the step they were painted on', async () => {
+    globalThis.createImageBitmap = async () => ({ width: 832, height: 1216 });
+    server({ '/view': () => [200, new Blob()], '/upload/image': () => [200, { name: 'canvas.png', subfolder: 'anima-studio' }] });
+    const drawn = { size: 8, color: '#ee3b3b', points: [[1, 2]] };
+    const { made, kept } = page({
+        canvasSteps: [{ ...picture, tool: 'original' }], canvasAt: 0, canvasStrokes: [drawn],
+        canvasVariants: [{ url: '/view?x', tool: 'sketch', prompt: 'p' }], canvasPicked: 0,
+    });
+    await made.accept();
+    assert.deepEqual(kept.canvasStrokes, []);
+    made.goTo(0);
+    assert.deepEqual(kept.canvasStrokes, [drawn]);
+    made.goTo(1);
+    assert.deepEqual(kept.canvasStrokes, []);
+});
+
+test('brings a closed work back with its strokes as they were left, not twice', () => {
+    const old = { size: 8, points: [[1, 2]] };
+    const last = { size: 8, points: [[3, 4]] };
+    const steps = [{ ...picture, tool: 'original', strokes: [old] }];
+    const { made, kept } = page({ canvasSteps: steps, canvasAt: 0, canvasStrokes: [old, last], canvasClosed: [] });
+    made.pictureChanged(null);
+    made.reopen(0);
+    assert.deepEqual(kept.canvasStrokes, [old, last]);
+});
+
 test('only previews what a run of the canvas draws', () => {
     const { made } = page();
     const graph = made.build(canvasParams({ ...values, canvasTool: 'mask' })).graph;
@@ -193,4 +219,17 @@ test('makes one mask of all that the words name, shown and not kept', () => {
 
 test('asks for every match of each word of a mask, but keeps a number the words bring', () => {
     assert.equal(counted(' cup, hand:2 ,, ', 50), 'cup:50, hand:2');
+});
+
+test('saves the waiting variants to the gallery, each with what made it, and keeps them waiting', async () => {
+    globalThis.createImageBitmap = async () => ({ width: 832, height: 1216 });
+    server({ '/view': () => [200, new Blob()], '/upload/image': () => [200, { name: 'canvas.png', subfolder: 'anima-studio' }] });
+    const { studio, made, kept } = page({ canvasSteps: [{ ...picture, tool: 'original' }], canvasAt: 0 });
+    const output = { filename: 'a.png', subfolder: '', type: 'temp' };
+    made.arrived({ canvas: { base: picture.file, tool: 'mask' }, prompt: 'x', seed: 1 }, output);
+    made.arrived({ canvas: { base: picture.file, tool: 'mask' }, prompt: 'y', seed: 2 }, output);
+    await made.saveVariants([...kept.canvasVariants]);
+    assert.deepEqual(studio.sent.map(({ snapshot }) => [snapshot.prompt, snapshot.seed, snapshot.source]), [['x', 1, picture.file], ['y', 2, picture.file]]);
+    assert.equal(studio.sent[0].pipeline.graph.save.class_type, 'SaveImage');
+    assert.equal(kept.canvasVariants.length, 2);
 });

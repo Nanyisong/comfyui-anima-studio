@@ -103,13 +103,18 @@ def record(data, version, model):
         "description": model.get("description") or "",
     }
     civitai["creator"] = model.get("creator") or version.get("creator") or {}
-    # Words typed by hand are kept when Civitai has none
-    civitai["trainedWords"] = version.get("trainedWords") or catalog.words_of(data)
+    edited = data.get(catalog.EDITED) or []
+    # Words typed by hand are kept, also where Civitai has none
+    theirs = None if "words" in edited else version.get("trainedWords")
+    civitai["trainedWords"] = theirs or catalog.words_of(data)
+    told = {
+        "title": ("model_name", civitai["model"]["name"]),
+        "base": ("base_model", version.get("baseModel")),
+        "tags": ("tags", civitai["model"]["tags"]),
+    }
+    data.update({field: value for key, (field, value) in told.items() if value and key not in edited})
     data.update(
         civitai=civitai, from_civitai=True,
-        model_name=civitai["model"]["name"] or data.get("model_name"),
-        base_model=version.get("baseModel") or data.get("base_model"),
-        tags=civitai["model"]["tags"] or data.get("tags") or [],
         modelDescription=civitai["model"]["description"] or data.get("modelDescription") or "",
     )
 

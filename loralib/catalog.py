@@ -17,6 +17,8 @@ import folder_paths
 from . import sidecar
 
 TRASH = "_anima_trash"
+# The field of the metadata that names what was changed by hand
+EDITED = "anima_edited"
 PREVIEW_WIDTH = 600
 # A folder that names its base model, as "Anima" or "Old - Anima" do and "animals" does not
 FOLDER_BASES = {base: re.compile(rf"(?<![a-z]){base}(?![a-z])", re.IGNORECASE) for base in ("Anima", "Illustrious", "Pony")}
@@ -222,8 +224,23 @@ def card(file):
 def save(file, changes):
     """Changes made by hand in the card. Fields not named stay as they are."""
     path = required(file)
+    shown = describe(file, path)
 
     def change(data):
+        # What was changed by hand is not written over by what Civitai tells later;
+        # a field emptied is left to Civitai again
+        edited = set(data.get(EDITED) or [])
+        for key in ("title", "base", "tags", "words"):
+            if key not in changes:
+                continue
+            value = changes[key]
+            value = [text for each in value if (text := str(each).strip())] if key in ("tags", "words") else str(value).strip()
+            if not value:
+                edited.discard(key)
+            elif value != shown[key]:
+                edited.add(key)
+        if edited or EDITED in data:
+            data[EDITED] = sorted(edited)
         for key, field in (("title", "model_name"), ("base", "base_model"), ("notes", "notes")):
             if key in changes:
                 data[field] = str(changes[key]).strip() or (path.stem if key == "title" else "")

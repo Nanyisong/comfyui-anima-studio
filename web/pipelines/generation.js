@@ -1,5 +1,6 @@
 // A new picture: ControlNet, the detailer and an upscale are added when asked for.
 
+import { appendPrompt } from '../data/prompt.js';
 import { isVace, Pipeline } from './pipeline.js';
 import { t } from '../i18n/index.js';
 
@@ -19,21 +20,27 @@ export class GenerationPipeline extends Pipeline {
         // The reference is of the whole picture: the detailer and the upscale go without it
         const drawn = reference ? { ...chain, model: this.#reference(reference, chain) } : chain;
         // With regions the sampler reads the prompt their node has composed
-        const placed = regions && this.#place(regions, size, { prompt: run.prompt, soft_borders: softBorders, close_contact: closeContact }, drawn);
+        const texts = { prompt: run.prompt, soft_borders: softBorders, close_contact: closeContact };
+        const placed = regions && this.#place(regions, size, texts, drawn);
         const drawing = placed ? { ...drawn, ...placed } : drawn;
-        const whole = placed ? { ...chain, positive: placed.positive } : chain;
         const guided = control ? this.#guide(control, size, drawing) : drawing;
         const sampled = this.sample('sampler', run, { ...guided, latent }, 1);
         let pixels = this.add('decode', 'VAEDecode', { samples: sampled, vae: chain.vae });
         // The detailer and the upscale redraw pieces, which the control image of the
         // whole picture would not fit
-        if (detail) pixels = this.#detail(run, detail, whole, pixels);
-        if (upscale) pixels = this.#upscale(run, upscale, whole, pixels);
+        if (detail) pixels = this.#detail(run, detail, chain, pixels, regions);
+        if (upscale) {
+            // The upscale redraws the whole picture, in its regions too unless it has a
+            // text of its own
+            const regional = placed && !upscale.prompt
+                && (reference ? this.#place(regions, size, texts, chain, 'upscale_regions') : placed);
+            pixels = this.#upscale(run, upscale, regional ? { ...chain, ...regional } : chain, pixels);
+        }
         this.save(pixels, 'AnimaStudio');
     }
 
     // The model and prompt that draw in each rectangle what is written for it
-    #place(blocks, [width, height], texts, { model, clip }) {
+    #place(blocks, [width, height], texts, { model, clip }, id = 'regions') {
         const canvas = this.add('canvas_mask', 'SolidMask', { value: 0, width, height });
         const inputs = {};
         blocks.forEach(({ x, y, w, h, text }, index) => {
@@ -44,12 +51,26 @@ export class GenerationPipeline extends Pipeline {
             });
             inputs[`text_${number}`] = text;
         });
-        const placed = this.add('regions', 'AnimaStudioRegions', { model, clip, ...texts, ...inputs });
+        const placed = this.add(id, 'AnimaStudioRegions', { model, clip, ...texts, ...inputs });
         return { model: placed, positive: [placed[0], 1] };
     }
 
-    // The model that sees the reference. Two characters are read off one picture, side by side
-    #reference({ files: [first, second], model: weights, strength, guidance }, { model, vae }) {
+    // The model that sees the reference
+    #reference({ kind, files: [first, second], model: weights, strength, guidance, fidelity }, { model, clip, vae }) {
+        // SnapRef takes the files themselves, one for each character
+        if (kind === 'snapref') {
+            return this.add('reference', 'SnapRefSimple', {
+                model, clip, vae, adapter: weights, reference: first, mode: 'Character & Style', strength, fidelity,
+                ...(second && { reference_2: second, strength_2: strength, two_characters: true }),
+            });
+        }
+        if (kind === 'roleref') {
+            const image = this.add('reference_image', 'LoadImage', { image: first });
+            return this.add('reference', 'AnimaRoleRefKVApply', {
+                model, vae, image, adapter: weights, strength, inject: 'cond only', ref_megapixels: 0.5625, sigma: 'auto', backend: 'native',
+            });
+        }
+        // The adapter reads two characters off one picture, side by side
         let image = this.add('reference_image', 'LoadImage', { image: first });
         if (second) {
             const other = this.add('reference_image_2', 'LoadImage', { image: second });
@@ -88,13 +109,22 @@ export class GenerationPipeline extends Pipeline {
         return { model: patched, positive, negative };
     }
 
-    #detail(run, detail, { model, clip, positive }, image) {
+    // A place inside a region is redrawn with the text of that region and no other, the
+    // rest with the common text
+    #detail(run, detail, { model, clip, positive }, image, regions) {
         const masks = this.findPlaces(image, detail);
         const pixels = this.redrawPlaces('detail', run, { image, masks, model, denoise: detail.denoise, steps: detail.steps });
         this.graph.detail.inputs.positive = positive;
         // With a style of its own the places get their own text
         if (detail.text) {
             this.graph.detail.inputs.positive = this.add('detail_positive', 'CLIPTextEncode', { clip, text: detail.text });
+        }
+        if (regions) {
+            const common = detail.text || run.prompt;
+            Object.assign(this.graph.detail.inputs, {
+                clip,
+                regions: JSON.stringify(regions.map(({ x, y, w, h, text }) => ({ x, y, w, h, prompt: appendPrompt(common, text) }))),
+            });
         }
         return pixels;
     }

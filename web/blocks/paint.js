@@ -214,6 +214,8 @@ export function initPaint({
     });
     canvas.addEventListener('pointermove', (event) => {
         showCursor(event);
+        // A release that never came: a menu or another window took it
+        if (!event.buttons) finish();
         if (panning) look(zoomed.zoom, event.clientX - panning.x, event.clientY - panning.y);
         if (!stroke) return;
         // A rectangle has two corners only
@@ -259,6 +261,11 @@ export function initPaint({
         getStrokes().length = 0;
         redraw();
         onChange();
+    });
+    // What is let go in another window is not heard of
+    window.addEventListener('blur', () => {
+        space = false;
+        finish();
     });
     const typing = (target) => target.matches('textarea, input[type=text], input[type=number]');
     document.addEventListener('keyup', (event) => {

@@ -14,8 +14,12 @@ import comfy.samplers
 import comfy.utils
 import nodes
 
+from .regions import region_for
+
 # Sides of a redrawn piece stay within this, whatever the spot is
 MAX_SIDE = 1536
+# A size the user chose may be larger
+MAX_EXACT = 2048
 # How far around a spot is redrawn along with it, so that the model sees the surroundings
 CONTEXT = 2.0
 
@@ -83,10 +87,11 @@ def soft(mask):
     return result[0, 0].to(mask.device)
 
 
-def work_size(width, height, size):
-    """The size a piece is redrawn in: its long side is `size`, more for a larger piece."""
+def work_size(width, height, size, exact=0):
+    """The size a piece is redrawn in: its long side is `size`, more for a larger piece, or
+    `exact` whatever the piece is."""
     long_side = max(width, height)
-    scale = min(max(size, long_side), MAX_SIDE) / long_side
+    scale = (min(exact, MAX_EXACT) if exact else min(max(size, long_side), MAX_SIDE)) / long_side
     return tuple(max(64, round(side * scale / 16) * 16) for side in (width, height))
 
 
@@ -132,26 +137,39 @@ class AnimaStudioDetail:
             # LLLite inpainting weights: each piece goes to the model with its mask,
             # so that what is drawn anew fits what is around it
             "inpaint_weights": ("STRING", {"default": ""}),
+            # JSON: [{"x": 0.0, "y": 0.0, "w": 0.5, "h": 1.0, "prompt": ""}], the rectangles of
+            # regions in shares of the picture: a place is redrawn with the prompt of its region
+            "regions": ("STRING", {"default": ""}),
+            # The model sees the whole picture and not only what is around the spot
+            "whole": ("BOOLEAN", {"default": False}),
+            # The long side of the redrawn piece; 0 takes `size` or the own size of a larger one
+            "exact_size": ("INT", {"default": 0, "min": 0, "max": MAX_EXACT, "step": 16}),
         }}
 
     def detail(self, image, masks, model, positive, negative, vae, seed, steps, cfg, sampler_name,
-               scheduler, denoise, size, clip=None, spots="", context=CONTEXT, inpaint_weights=""):
+               scheduler, denoise, size, clip=None, spots="", context=CONTEXT, inpaint_weights="", regions="",
+               whole=False, exact_size=0):
+        placed = json.loads(regions) if regions else []
         said = json.loads(spots) if spots else []
         result = image[..., :3].clone()
         found = 0
+        sizes = []
         for number, (box, mask) in enumerate(ordered(masks.to(result.device))):
             spot = spot_for(box, said)
             if spot.get("skip"):
                 continue
             own = positive
-            if spot.get("prompt") and clip is not None:
-                own = nodes.CLIPTextEncode().encode(clip, spot["prompt"])[0]
+            # What was said about the spot itself comes before the text of its region
+            prompt = spot.get("prompt") or (region_for(mask, placed) or {}).get("prompt")
+            if prompt and clip is not None:
+                own = nodes.CLIPTextEncode().encode(clip, prompt)[0]
             comfy.model_management.throw_exception_if_processing_interrupted()
-            x0, y0, x1, y1 = area_around(mask, context)
+            x0, y0, x1, y1 = (0, 0, mask.shape[1], mask.shape[0]) if whole else area_around(mask, context)
             # Taken from the result: spots that overlap build on each other
             piece = result[:, y0:y1, x0:x1].clone()
             blend = soft(mask[y0:y1, x0:x1])
-            width, height = work_size(x1 - x0, y1 - y0, size)
+            width, height = work_size(x1 - x0, y1 - y0, size, exact_size)
+            sizes.append(f"{width}×{height}")
             noise_mask = F.interpolate(blend[None, None], size=(height, width), mode="bilinear")
             large = resize(piece, width, height)
             latent = {"samples": vae.encode(large), "noise_mask": noise_mask}
@@ -168,8 +186,8 @@ class AnimaStudioDetail:
             alpha = blend[None, :, :, None]
             result[:, y0:y1, x0:x1] = piece * (1 - alpha) + redrawn * alpha
             found += 1
-        # The count reaches the page with the results of the run
-        return {"ui": {"found": [found]}, "result": (result,)}
+        # The count and the sizes reach the page with the results of the run
+        return {"ui": {"found": [found], "sizes": sizes}, "result": (result,)}
 
 
 class AnimaStudioSpots:

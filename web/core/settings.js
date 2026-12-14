@@ -61,6 +61,8 @@ export const DEFAULTS = {
     // ControlNet
     // The character reference: its pictures and how hard they pull; the weights are found at start
     refOn: false,
+    refKind: 'adapter',
+    refFidelity: 1,
     refImage: null,
     refImage2: null,
     refStrength: 1,
@@ -69,6 +71,8 @@ export const DEFAULTS = {
     // Regions: rectangles of the picture, each with a text of its own
     regionsOn: false,
     regions: [],
+    // Put before the text of every region
+    regionsPrefix: '',
     regionsSoft: false,
     regionsClose: false,
     controlOn: false,
@@ -127,6 +131,8 @@ export const DEFAULTS = {
     inpaintPrompt: '',
     inpaintDenoise: 0.75,
     inpaintContext: 2,
+    inpaintWhole: false,
+    inpaintSize: 0,
     inpaintBrush: 60,
     inpaintAlpha: 1,
     inpaintSoft: 0,
@@ -152,6 +158,8 @@ export const DEFAULTS = {
     canvasRectDenoise: 0.45,
     canvasI2iDenoise: 0.6,
     canvasContext: 2,
+    canvasWhole: false,
+    canvasSize: 0,
     canvasI2iFactor: 1,
     canvasUpscaleModel: '',
     canvasGuide: true,

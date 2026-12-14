@@ -4,6 +4,7 @@
 import { $, element } from '../core/dom.js';
 import { componentServer } from '../comfy/components.js';
 import { t } from '../i18n/index.js';
+import { KINDS } from './reference.js';
 
 // The pages that need the models
 const WORKING = ['generate', 'canvas', 'i2i', 'upscale', 'detail', 'inpaint'];
@@ -33,6 +34,8 @@ export class Components {
     // Something was downloaded: ComfyUI lists it, but the page has not asked yet
     #arrived = false;
     #seenBusy = false;
+    // Told after each look at the files
+    watch = null;
 
     constructor(studio) {
         this.studio = studio;
@@ -71,6 +74,21 @@ export class Components {
 
     // The encoder and the VAE of the settings stand in for the ones of the list, and any
     // model of Anima that ComfyUI offers for the one of the list
+    // What to say of one file of the list now, null if the server has not told of it
+    stateOf(id) {
+        const item = this.#data?.items.find((each) => each.id === id);
+        return item ? stateOf(item, this.#job(id), this.#chosen(item)) : null;
+    }
+
+    async start(id) {
+        try {
+            await componentServer.download(id);
+        } catch (error) {
+            this.studio.status(error.message);
+        }
+        await this.refresh();
+    }
+
     #chosen(item) {
         const { fields, capabilities } = this.studio;
         if (item.role === 'model') return (capabilities.models ?? []).some((name) => /anima/i.test(name));
@@ -94,12 +112,17 @@ export class Components {
             this.#drawNotice();
             return;
         }
-        const rows = this.#data.items.map((item) => this.#row(item));
+        // Of the character references only the chosen one is offered
+        const chosen = KINDS[this.studio.values.refKind]?.component;
+        const others = Object.values(KINDS).map((kind) => kind.component).filter((component) => component !== chosen);
+        const items = this.#data.items.filter((item) => !others.includes(item.role));
+        const rows = items.map((item) => this.#row(item));
         // The ones that turn on one feature each stand apart from what generating needs
-        const first = this.#data.items.findIndex((item) => !item.required);
+        const first = items.findIndex((item) => !item.required);
         if (first >= 0) rows.splice(first, 0, element('b', { className: 'component-group', textContent: t('components.optionalTitle') }));
         list.replaceChildren(...rows);
         this.#drawNotice();
+        this.watch?.();
     }
 
     #row(item) {
@@ -116,7 +139,7 @@ export class Components {
         row.append(name, note);
         if (state === 'missing' || state === 'error') {
             const get = element('button', { type: 'button', textContent: t('components.get') });
-            get.addEventListener('click', () => this.#start(item.id));
+            get.addEventListener('click', () => this.start(item.id));
             row.append(get);
         } else if (state === 'loading') {
             const stop = element('button', { type: 'button', textContent: t('common.cancel') });
@@ -151,18 +174,9 @@ export class Components {
         $('missingGet').hidden = busy;
     }
 
-    async #start(id) {
-        try {
-            await componentServer.download(id);
-        } catch (error) {
-            $('missingText').textContent = error.message;
-        }
-        await this.refresh();
-    }
-
     async #getRequired() {
         for (const item of this.#missing().filter((each) => !this.#job(each.id)?.state?.match(/waiting|loading/))) {
-            await this.#start(item.id);
+            await this.start(item.id);
         }
     }
 }

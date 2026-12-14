@@ -137,6 +137,19 @@ class Catalogue(Folders):
         self.assertEqual((data["strange"], data["sha256"], data["civitai"]["name"]), ([1], "abc", "v1"))
         self.assertEqual(catalog.save(file, {"strength": None})["strength"], 1.0)
 
+    def test_keeps_from_civitai_only_what_was_not_changed_by_hand(self):
+        file = self.add("a", {"model_name": "Ink", "base_model": "Anima", "tags": ["style"], "civitai": {"trainedWords": ["ink"]}})
+        # The card sends every field, the unchanged ones too
+        catalog.save(file, {"title": "Mine", "base": "Anima", "tags": ["style"], "words": ["own word"]})
+        data = sidecar.read(catalog.located(file))
+        version = {"id": 2, "modelId": 1, "baseModel": "Pony", "trainedWords": ["theirs"]}
+        civitai.record(data, version, {"name": "Theirs", "tags": ["character"], "type": "LORA"})
+        self.assertEqual((data["model_name"], data["base_model"], data["tags"], data["civitai"]["trainedWords"]),
+                         ("Mine", "Pony", ["character"], ["own word"]))
+        sidecar.write(catalog.located(file), data)
+        catalog.save(file, {"title": "", "words": []})
+        self.assertEqual(sidecar.read(catalog.located(file))["anima_edited"], [])
+
     def test_makes_metadata_with_every_field_for_a_lora_without_it(self):
         file = self.add("new")
         catalog.save(file, {"notes": "n"})
@@ -276,7 +289,11 @@ class Civitai(Folders, unittest.IsolatedAsyncioTestCase):
         app.router.add_get("/api/v1/model-versions/{id}", self.by_id)
         app.router.add_get("/api/v1/models/{id}", self.model)
         app.router.add_get("/get/{name}", self.redirect)
-        app.router.add_get("/cdn/file", self.cdn)
+        self.cdn_hook = self.cdn
+        async def storage(request):
+            return await self.cdn_hook(request)
+
+        app.router.add_get("/cdn/file", storage)
         app.router.add_get("/picture.png", self.image)
         self.civitai = TestServer(app)
         await self.civitai.start_server()
@@ -375,6 +392,20 @@ class Civitai(Folders, unittest.IsolatedAsyncioTestCase):
         self.assertEqual(list(self.root.iterdir()), [])
         await self.call("/cancel", {"id": job["id"]})
         self.assertEqual(downloads.jobs, {})
+
+    async def test_does_not_write_over_a_file_that_took_the_name_meanwhile(self):
+        cdn = self.cdn
+
+        async def taken(request):
+            (self.root / "ink.safetensors").write_bytes(b"mine")
+            return await cdn(request)
+
+        self.cdn_hook = taken
+        await self.call("/download", {"version": 11, "root": str(self.root), "folder": ""})
+        [job] = await self.finished()
+        self.assertEqual((job["state"], job["error"]), ("error", "server.fileExists"))
+        self.assertEqual((self.root / "ink.safetensors").read_bytes(), b"mine")
+        self.assertEqual([path.name for path in self.root.iterdir()], ["ink.safetensors"])
 
     async def test_takes_only_links_to_civitai(self):
         for url in ("https://evil.example/models/7", "https://civitai.com.evil.example/models/7", "file:///models/7", "https://civitai.com/user/x"):

@@ -9,27 +9,32 @@ export function fragmentAt(text, caret) {
     return { start, text: before.slice(start) };
 }
 
+// The category of a tag of the user's own; the tagger has none below zero
+export const OWN = -1;
+
 // Tags that begin with the typed letters, then those with a word that does;
 // the list is sorted by how often a tag is used
 export function suggest(tags, typed, limit = 8) {
     const wanted = typed.toLowerCase().replaceAll('_', ' ');
-    // Artist names with @ are not in the list
-    if (wanted.length < 2 || wanted.startsWith('@')) return [];
+    if (wanted.length < 2) return [];
     const first = [];
     const later = [];
     for (const tag of tags) {
-        if (tag[0].startsWith(wanted)) first.push(tag);
-        else if (later.length < limit && tag[0].includes(` ${wanted}`)) later.push(tag);
+        // Own tags may have capitals
+        const name = tag[0].toLowerCase();
+        if (name.startsWith(wanted)) first.push(tag);
+        else if (later.length < limit && name.includes(` ${wanted}`)) later.push(tag);
         if (first.length === limit) break;
     }
     const found = [...first, ...later].slice(0, limit);
     // Nothing to offer once the only tag is written out
-    return found.length === 1 && found[0][0] === wanted ? [] : found;
+    return found.length === 1 && found[0][0].toLowerCase() === wanted ? [] : found;
 }
 
 // The name of a list being typed after an opening brace
 export function listAt(text, caret) {
-    const found = text.slice(0, caret).match(/\{([^{}|,\n]*)$/);
+    // `{>` asks for a list too: one taken in order
+    const found = text.slice(0, caret).match(/\{>?([^{}|,>\n]*)$/);
     return found && { start: caret - found[1].length, text: found[1] };
 }
 
@@ -45,6 +50,7 @@ export const asWritten = (tag) => tag.replace(/[()]/g, '\\$&');
 
 const CHARACTER = 4;
 
+// `tags` gives the list as it is now
 export function initTags(root, tags, listNames = () => []) {
     const list = Object.assign(document.createElement('div'), { id: 'tagList', hidden: true });
     document.body.append(list);
@@ -81,7 +87,7 @@ export function initTags(root, tags, listNames = () => []) {
         const opened = listAt(field.value, field.selectionStart);
         found = opened
             ? suggestLists(listNames(), opened.text).map((name) => [name])
-            : suggest(tags, fragmentAt(field.value, field.selectionStart).text.trim());
+            : suggest(tags(), fragmentAt(field.value, field.selectionStart).text.trim());
         chosen = 0;
         if (!found.length) {
             hide();
@@ -92,7 +98,7 @@ export function initTags(root, tags, listNames = () => []) {
             item.type = 'button';
             item.classList.toggle('character', category === CHARACTER);
             item.append(name, Object.assign(document.createElement('small'), {
-                textContent: count === undefined ? t('tags.list') : count >= 1000 ? `${Math.round(count / 1000)}k` : count,
+                textContent: count === undefined ? t(category === OWN ? 'tags.own' : 'tags.list') : count >= 1000 ? `${Math.round(count / 1000)}k` : count,
             }));
             // The click must not take the focus from the prompt
             item.addEventListener('mousedown', (event) => {
@@ -109,7 +115,7 @@ export function initTags(root, tags, listNames = () => []) {
 
     root.addEventListener('input', (event) => {
         // Only what is typed: a prompt set by the page asks for nothing
-        if (event.target.matches('textarea') && event.target.name !== 'captionResult' && event.inputType) offer(event.target);
+        if (event.target.matches('textarea:not(#ownTags)') && event.target.name !== 'captionResult' && event.inputType) offer(event.target);
     });
     root.addEventListener('focusout', hide);
     root.addEventListener('keydown', (event) => {

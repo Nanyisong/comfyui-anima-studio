@@ -44,7 +44,10 @@ const writeFile = (lists, options) => stored.write(JSON.stringify(lists, null, 1
 
 const cleanName = (name) => name.replace(/[{}|]/g, '').trim().replace(/\s+/g, ' ');
 
-export function initLists({ select, add, remove, nameField, textField, count, insert, onInsert, onError, onShow }) {
+// A file larger than this is not a list of prompts
+const MAX_FILE = 512 * 1024;
+
+export function initLists({ select, add, remove, nameField, textField, count, insert, insertOrdered, load, file, onInsert, onError, onShow, onChange }) {
     let lists = {};
     let current = '';
     let loaded = false;
@@ -106,8 +109,8 @@ export function initLists({ select, add, remove, nameField, textField, count, in
         select.value = current;
         nameField.value = current;
         textField.value = lists[current] ?? '';
-        for (const part of [select, remove, nameField, textField, insert]) part.disabled = !current;
-        add.disabled = !loaded;
+        for (const part of [select, remove, nameField, textField, insert, insertOrdered]) part.disabled = !current;
+        add.disabled = load.disabled = !loaded;
         unask();
         showCount();
         onShow?.(current);
@@ -124,6 +127,7 @@ export function initLists({ select, add, remove, nameField, textField, count, in
         lists[current] = textField.value;
         showCount();
         keep(current);
+        onChange?.();
     });
     nameField.addEventListener('change', () => {
         const name = cleanName(nameField.value);
@@ -169,6 +173,28 @@ export function initLists({ select, add, remove, nameField, textField, count, in
         write();
     });
     insert.addEventListener('click', () => onInsert(`{${current}}`));
+    insertOrdered.addEventListener('click', () => onInsert(`{>${current}}`));
+
+    // A file becomes a list of its own, named after it: nothing written before is replaced
+    load.addEventListener('click', () => file.click());
+    file.addEventListener('change', async () => {
+        const [chosen] = file.files;
+        // The same file can be chosen again
+        file.value = '';
+        if (!chosen) return;
+        if (chosen.size > MAX_FILE) {
+            onError(t('lists.tooLarge', { name: chosen.name }));
+            return;
+        }
+        const text = (await chosen.text()).replace(/\r\n?/g, '\n');
+        const base = cleanName(chosen.name.replace(/\.[^.]*$/, '').replace(/^>+/, '')) || t('lists.newName', { n: 1 });
+        const taken = (name) => Object.keys(lists).some((each) => listKey(each) === listKey(name));
+        let name = base;
+        for (let number = 2; taken(name); number++) name = `${base} ${number}`;
+        lists[name] = text;
+        show(name);
+        keep(name);
+    });
     // The page may be closing: no time to read the file first, which was read when it came into view
     addEventListener('pagehide', () => {
         // A request that outlives the page may carry 64 KiB at most

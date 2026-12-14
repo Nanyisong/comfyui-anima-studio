@@ -89,6 +89,8 @@ export function canvasParams(values) {
         mask: values.canvasMask,
         denoise: { rect: values.canvasRectDenoise, extend: values.canvasExtendDenoise }[values.canvasTool] ?? values.canvasDenoise,
         context: values.canvasContext,
+        whole: values.canvasWhole,
+        size: values.canvasSize,
         weights: values.canvasGuide ? values.canvasWeights : '',
     };
 }
@@ -112,8 +114,12 @@ export class CanvasPage extends ReworkPage {
         super(studio, 'canvas', 'tabCanvas');
     }
 
-    setup({ inpaintWeights, hasStudioNode, upscaleModels, finder, controlWeights = [] }) {
+    setup({ inpaintWeights, hasStudioNode, upscaleModels, finder, controlWeights = [], hasRedrawOptions }) {
         const { fields } = this.studio;
+        if (!hasRedrawOptions) {
+            fields.canvasWhole.disabled = fields.canvasSize.disabled = true;
+            fields.canvasWhole.checked = false;
+        }
         // Lines are followed by a ControlNet of the usual LLLite kind
         const lines = controlWeights.filter((name) => !/vace/i.test(name));
         this.#lineWeights = lines.includes(this.values.controlModel) ? this.values.controlModel : lines[0] ?? '';
@@ -210,6 +216,15 @@ export class CanvasPage extends ReworkPage {
         $('canvasBack').addEventListener('click', () => this.goTo(values.canvasAt - 1));
         $('canvasSave').addEventListener('click', () => this.keepInGallery());
         $('canvasKeep').addEventListener('click', () => this.accept());
+        // A second press while the pictures are on their way would save them twice
+        const saving = [$('canvasSaveOne'), $('canvasSaveAll')];
+        const save = async (variants) => {
+            for (const button of saving) button.disabled = true;
+            await this.saveVariants(variants);
+            for (const button of saving) button.disabled = false;
+        };
+        saving[0].addEventListener('click', () => save([values.canvasVariants[values.canvasPicked]].filter(Boolean)));
+        saving[1].addEventListener('click', () => save([...values.canvasVariants]));
         $('canvasDiscard').addEventListener('click', () => {
             values.canvasVariants = [];
             this.#changed();
@@ -389,13 +404,21 @@ export class CanvasPage extends ReworkPage {
         $('canvasSize').textContent = `${image.width} × ${image.height}${larger ? ` → ${size.width} × ${size.height}` : ''}`;
     }
 
-    // What was marked, found or waiting belongs to the step that is being left
+    // The strokes stay with the step they were painted on
+    #stash() {
+        const { canvasSteps: steps, canvasAt: at, canvasStrokes: strokes } = this.values;
+        if (steps[at]) steps[at] = { ...steps[at], strokes: [...strokes] };
+    }
+
+    // What was found or waiting belongs to the step that is being left; the strokes of the
+    // step come to the board
     #leave() {
         this.#before = false;
         $('canvasBefore')?.setAttribute('aria-pressed', false);
         const { values } = this;
         values.canvasVariants = [];
         values.canvasStrokes.length = 0;
+        values.canvasStrokes.push(...values.canvasSteps[values.canvasAt]?.strokes ?? []);
         values.canvasFound = null;
         values.canvasGrow = { ...NO_GROW };
         values.canvasRatio = '';
@@ -464,7 +487,7 @@ export class CanvasPage extends ReworkPage {
         values.canvasAt = work.at;
         values.canvasImage = { file, width, height };
         this.#leave();
-        values.canvasStrokes.push(...work.strokes);
+        values.canvasStrokes.splice(0, Infinity, ...work.strokes);
         values.canvasVariants = work.variants;
         values.canvasPicked = work.picked;
         this.studio.status('');
@@ -493,6 +516,7 @@ export class CanvasPage extends ReworkPage {
         for (const slider of document.querySelectorAll('#tabCanvas input[type="range"]')) {
             slider.parentElement.querySelector('output').textContent = slider.value;
         }
+        this.studio.fields.canvasContext.disabled = this.studio.fields.canvasWhole.checked;
         for (const swatch of $('canvasSwatches').children) swatch.setAttribute('aria-pressed', swatch.title === this.values.canvasColor);
         // The whole picture is redrawn whatever is painted on it
         for (const id of ['canvasMarks', 'canvasSketchLayer']) $(id).hidden = tool === 'whole';
@@ -531,6 +555,7 @@ export class CanvasPage extends ReworkPage {
     #drawVariants() {
         const { canvasVariants: variants, canvasPicked: picked } = this.values;
         $('canvasVariants').hidden = !variants.length;
+        $('canvasSaveAll').hidden = variants.length < 2;
         $('canvasStrip').replaceChildren(...variants.map((variant, index) => {
             const button = element('button', { type: 'button', title: t('canvas.variant', { count: index + 1 }) });
             button.setAttribute('aria-pressed', index === picked);
@@ -576,6 +601,7 @@ export class CanvasPage extends ReworkPage {
         const { values } = this;
         const step = values.canvasSteps[index];
         if (!step || index === values.canvasAt) return;
+        this.#stash();
         values.canvasAt = index;
         values.canvasImage = { file: step.file, width: step.width, height: step.height };
         this.#leave();
@@ -603,6 +629,7 @@ export class CanvasPage extends ReworkPage {
         }
         // Another picture may have been taken while this one was on its way
         if (!values.canvasVariants.includes(variant)) return;
+        this.#stash();
         values.canvasSteps = [...values.canvasSteps.slice(0, values.canvasAt + 1), step].slice(-STEPS);
         values.canvasAt = values.canvasSteps.length - 1;
         values.canvasImage = { file: step.file, width: step.width, height: step.height };
@@ -618,6 +645,30 @@ export class CanvasPage extends ReworkPage {
         const { template, ...snapshot } = studio.snapshot(values.seed, values);
         const saved = { ...snapshot, prompt: step.prompt ?? values.prompt, source: step.file };
         if (await studio.runs.send(new SavePipeline({ image: step.file }), saved)) studio.status(t('queue.queued'));
+    }
+
+    // Variants go to the output folder, each with the settings that made it; they stay
+    // waiting, so that one of them can still be taken further
+    async saveVariants(variants) {
+        const { studio, values } = this;
+        const step = values.canvasSteps[values.canvasAt];
+        if (!step) return;
+        let saved = 0;
+        for (const variant of variants) {
+            try {
+                const blob = await fetchFile(variant.url);
+                // Temporary files of ComfyUI do not outlive its restart
+                if (!blob) continue;
+                const { file } = await upload(blob, 'canvas.png');
+                const snapshot = { ...variant.settings, prompt: variant.prompt, source: step.file };
+                if (!await studio.runs.send(new SavePipeline({ image: file }), snapshot)) return;
+                saved++;
+            } catch (error) {
+                studio.status(t('image.loadFailed', { error: error.message }));
+                return;
+            }
+        }
+        studio.status(saved ? t('canvas.savedVariants', { count: saved }) : t('canvas.fileGone'));
     }
 
     build(params) {
@@ -638,11 +689,11 @@ export class CanvasPage extends ReworkPage {
     }
 
     // A finished run: its picture waits among the variants, if it is of this step
-    arrived({ canvas, prompt }, picture) {
+    arrived({ canvas, prompt, ...settings }, picture) {
         const { values } = this;
         if (!picture || canvas.base !== values.canvasImage?.file) return;
         const { tool, width, height } = canvas;
-        values.canvasVariants = [...values.canvasVariants, { url: imageUrl(picture), tool, width, height, prompt }];
+        values.canvasVariants = [...values.canvasVariants, { url: imageUrl(picture), tool, width, height, prompt, settings }];
         // The newest is what was waited for: it comes to the front
         values.canvasPicked = values.canvasVariants.length - 1;
         this.#changed();

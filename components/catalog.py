@@ -59,6 +59,17 @@ CATALOG = (
               licence="Apache-2.0",
               parts=(("selected_tags.csv", f"{TAGGER}/selected_tags.csv", 308468),
                      ("model.onnx", f"{TAGGER}/model.onnx", 1260435999))),
+    # The weights of the character references; the nodes of each are installed by hand
+    Component("refAdapter", "loras", "anima_ref_adapter_v2_r64.safetensors",
+              "https://huggingface.co/ElectronGirl/anima-ref-adapter/resolve/main/anima_ref_adapter_v2_r64.safetensors",
+              183605032, False, "refAdapter", like="anima_ref_adapter", licence="non-commercial"),
+    Component("refSnap", "loras", "snapref_v3.safetensors",
+              "https://huggingface.co/0ppxnhximxr/snapref-v3/resolve/main/snapref_v3.safetensors",
+              763737160, False, "refSnap", like="snapref_v3", licence="non-commercial"),
+    # Version 2.0: its author recommends it for a reference without a pose picture
+    Component("refRole", "loras", "anima-role-ref-kv-v2.0.safetensors",
+              "https://huggingface.co/AnticPan/Anima-Role-Ref-KV/resolve/main/comfy/anima-role-ref-kv-v2.0.safetensors",
+              264305080, False, "refRole", like="anima-role-ref-kv-v2", licence="non-commercial"),
     Component("depth", "geometry_estimation", "depth_anything_3_mono_large.safetensors",
               "https://huggingface.co/Comfy-Org/Depth-Anything-3/resolve/main/geometry_estimation/"
               "depth_anything_3_mono_large.safetensors",

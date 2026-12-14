@@ -20,6 +20,8 @@ export function inpaintParams(values) {
         mask: values.inpaintMask,
         denoise: values.inpaintDenoise,
         context: values.inpaintContext,
+        whole: values.inpaintWhole,
+        size: values.inpaintSize,
         weights: values.inpaintGuide ? values.inpaintWeights : '',
     };
 }
@@ -38,8 +40,20 @@ export class InpaintPage extends ReworkPage {
         super(studio, 'inpaint', 'tabInpaint');
     }
 
-    setup({ inpaintWeights, hasStudioNode }) {
+    // With the whole picture in sight there are no surroundings to set
+    refresh() {
+        const { inpaintContext, inpaintWhole } = this.studio.fields;
+        inpaintContext.disabled = inpaintWhole.checked;
+    }
+
+    setup({ inpaintWeights, hasStudioNode, hasRedrawOptions }) {
         const { fields } = this.studio;
+        // A ComfyUI not restarted since an update would pass over these without a word
+        if (hasStudioNode && !hasRedrawOptions) {
+            fields.inpaintWhole.disabled = fields.inpaintSize.disabled = true;
+            fields.inpaintWhole.checked = false;
+            for (const hint of document.querySelectorAll('.redraw-restart')) hint.hidden = false;
+        }
         this.#weights = inpaintWeights;
         if (!inpaintWeights) {
             fields.inpaintGuide.disabled = true;

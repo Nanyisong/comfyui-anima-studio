@@ -48,13 +48,15 @@ export class DetailPipeline extends Pipeline {
 export class InpaintPipeline extends Pipeline {
     static kind = t('nav.inpaint');
 
-    constructor({ run, image, mask, denoise, context, weights }) {
+    constructor({ run, image, mask, denoise, context, weights, whole, size }) {
         super();
         const { model } = this.modelChain(run, run.prompt);
         const source = this.add('source', 'LoadImage', { image });
         const painted = this.add('painted', 'LoadImage', { image: mask });
         const masks = this.add('mask', 'ImageToMask', { image: painted, channel: 'red' });
-        const pixels = this.redrawPlaces('inpaint', run, { image: source, masks, model, denoise }, { context, inpaint_weights: weights });
+        const pixels = this.redrawPlaces('inpaint', run, { image: source, masks, model, denoise }, {
+            context, inpaint_weights: weights, ...(whole && { whole }), ...(size && { exact_size: size }),
+        });
         this.save(pixels, 'AnimaStudio_inpaint');
     }
 }
