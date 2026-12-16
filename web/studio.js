@@ -11,6 +11,7 @@ import { mountResizing } from './blocks/resize.js';
 import { mountSections, showTab } from './blocks/tabs.js';
 import { initTags } from './blocks/tags.js';
 import { OwnTags } from './blocks/own-tags.js';
+import { mountWeights } from './blocks/weights.js';
 import { ComfyApi } from './comfy/api.js';
 import { discover } from './comfy/capabilities.js';
 import { fetchTags } from './comfy/library.js';
@@ -237,6 +238,7 @@ export class Studio {
         // After a reload the sound waits for any click on the page
         document.addEventListener('pointerdown', () => this.values.notify && allowNotices(), { once: true });
         mountSections(this);
+        mountWeights(document);
         mountResizing(this);
         mountLanguage(this);
     }

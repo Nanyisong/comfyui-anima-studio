@@ -115,7 +115,7 @@ export function initTags(root, tags, listNames = () => []) {
 
     root.addEventListener('input', (event) => {
         // Only what is typed: a prompt set by the page asks for nothing
-        if (event.target.matches('textarea:not(#ownTags)') && event.target.name !== 'captionResult' && event.inputType) offer(event.target);
+        if (event.target.matches('textarea:not(#ownTags)') && event.target.name !== 'captionResult' && event.inputType && !event.target.dataset.weighing) offer(event.target);
     });
     root.addEventListener('focusout', hide);
     root.addEventListener('keydown', (event) => {

@@ -26,7 +26,7 @@ into the folders of ComfyUI. The same list is under **Settings → Components**.
 
 ## Pages
 
-The bar on the left has sections; a name unfolds its pages.
+The bar on the left has sections; a name opens or shuts its pages, and several may stay open.
 
 - **Generation**: prompt, size, seed, model, Turbo, presets, ControlNet, a grid of variants of
   one setting. The detailer and upscale can run after every picture, and *Repeat* keeps
@@ -87,6 +87,12 @@ The model files below, except the VACE weights and the describer, can be downloa
 | Upscale model (optional) | any model in `models/upscale_models` |
 | Booru tags and tag completion | `onnxruntime` and a WD tagger folder in `models/taggers` with `model.onnx` and `selected_tags.csv`, such as `SmilingWolf/wd-eva02-large-tagger-v3` |
 | Descriptions in sentences | a Qwen3-VL text encoder |
+
+A run sent from the inpaint, the canvas or the detailer shows its live preview over the picture being
+worked on there: the piece that is being redrawn.
+
+Ctrl with the up and down arrows, or with the mouse wheel, changes the weight of the chosen words
+of a prompt, as in ComfyUI: `(red fox:1.15)`. With nothing chosen the tag under the cursor is taken.
 
 Your own tags for completion are typed in the settings or loaded from a `.txt` or `.csv` file; they need no tagger.
 

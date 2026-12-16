@@ -11,6 +11,8 @@ const CONTROL_MODEL = 'anima-lllite-any-test-like-v2.safetensors';
 export const DEFAULTS = {
     tab: 'generate',
     barHidden: false,
+    // The sections of the bar that are open, by their place; each one folds on its own
+    sectionsOpen: [],
     // The language of the interface; empty is the one of the browser
     language: '',
     // The pages and blocks the user has switched off (data/features.js)

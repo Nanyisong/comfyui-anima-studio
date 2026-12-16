@@ -53,7 +53,8 @@ export class Runs {
         // Our own id, so that events of an instantly finished run are not missed
         const id = newId();
         locateLoaders(pipeline.graph, this.listed?.());
-        addPending(id, { kind: pipeline.kind, ...snapshot, stages: pipeline.stages, owner: this.api.clientId });
+        addPending(id, { kind: pipeline.kind, ...snapshot, stages: pipeline.stages, owner: this.api.clientId,
+            sentFrom: this.listener.tab?.() });
         this.#posting.add(id);
         const preview = this.listener.wantsPreview?.();
         const extra = {
@@ -148,7 +149,8 @@ export class Runs {
 
     // Only of a run of this page that is still waited for
     #preview(picture) {
-        if (loadPending()[this.#drawing]) this.listener.preview?.(this.#drawing, picture, this.#progress);
+        const run = loadPending()[this.#drawing];
+        if (run) this.listener.preview?.(this.#drawing, picture, this.#progress, run.sentFrom);
     }
 
     #message({ type, data }) {

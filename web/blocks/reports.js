@@ -23,10 +23,15 @@ export class RunReports {
         return Math.max(1, Math.round(this.studio.values.livePreviewEvery) || 1);
     }
 
-    preview(id, picture, { value, max }) {
+    // The tab a run is sent from, whose work area its preview may cover
+    tab() {
+        return this.studio.values.tab;
+    }
+
+    preview(id, picture, { value, max }, from) {
         // ComfyUI may send one at every step; that of the last one would give way at once to the result
         const wanted = value < max && value % this.previewEvery() === 0;
-        if (this.studio.values.livePreview && wanted) this.studio.preview?.show(id, picture);
+        if (this.studio.values.livePreview && wanted) this.studio.preview?.show(id, picture, from);
     }
 
     status(text) {
@@ -50,12 +55,12 @@ export class RunReports {
     }
 
     // Gives a finished run to the page it belongs to
-    result({ kind, stages, owner, ...snapshot }, history, id) {
+    result({ kind, stages, owner, sentFrom, ...snapshot }, history, id) {
         const { outputs } = history;
         $('progress').hidden = true;
         // The preview of a picture of the gallery stays until that picture is on the screen
         const { stencil, canvas, lab, check } = snapshot;
-        if (!outputs[SAVE_NODE]?.images?.length || stencil || canvas || lab || check) this.studio.preview?.clear();
+        if (!outputs[SAVE_NODE]?.images?.length || stencil || lab || check) this.studio.preview?.clear();
         // A search for places brings their bounds and a tinted picture, nothing for the history
         // A run of the canvas brings a variant that waits to be kept, nothing for the history
         // A search by words for the canvas brings a mask
@@ -65,6 +70,7 @@ export class RunReports {
         }
         if (snapshot.canvas) {
             this.studio.page('canvas').arrived(snapshot, outputs[SAVE_NODE]?.images?.[0]);
+            this.studio.preview?.handOver(null, ['canvasOver', 'canvasWide']);
             this.#ended(history.status, undefined, outputs.inpaint?.sizes);
             return;
         }

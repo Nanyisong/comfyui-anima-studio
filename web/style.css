@@ -680,14 +680,26 @@ body[data-tab="detail"] main:has(#spotsView:not([hidden])) #viewSwitch {
     display: flex;
 }
 
-body[data-tab="inpaint"]:not(.show-result) :is(#result, #previewBox, #pictureActions),
-body[data-tab="detail"]:not(.show-result) main:has(#spotsView:not([hidden])) :is(#result, #previewBox, #pictureActions) {
+body[data-tab="inpaint"]:not(.show-result) main > :is(#result, #previewBox, #pictureActions),
+body[data-tab="detail"]:not(.show-result) main:has(#spotsView:not([hidden])) > :is(#result, #previewBox, #pictureActions) {
     display: none;
 }
 
 /* ---- the picture while it is drawn, with its button over it ---- */
 
 #previewBox {
+    position: relative;
+}
+
+/* Over the picture being worked on, while its own run is drawn */
+:is(#canvasBoard, #paintStage, #spotsView) > #previewBox {
+    position: absolute;
+    inset: 0;
+    z-index: 5;
+    background: var(--well);
+}
+
+#canvasBoard {
     position: relative;
 }
 
@@ -860,7 +872,8 @@ body[data-tab="detail"]:not(.show-result) main:has(#spotsView:not([hidden])) :is
 /* ---- the canvas: the tools, their settings, the picture, the steps ---- */
 
 body:not([data-tab="canvas"]) :is(#canvasView, #canvasRail, #canvasHistory, #canvasHistoryTitle),
-body[data-tab="canvas"] :is(#viewSwitch, #result, #previewBox, #pictureActions, #grid, #history, #openLibrary, #endless),
+body[data-tab="canvas"] :is(#viewSwitch, #result, #pictureActions, #grid, #history, #openLibrary, #endless),
+body[data-tab="canvas"] main > #previewBox,
 #canvasPreview,
 #canvasTake {
     display: none !important;

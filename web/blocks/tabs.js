@@ -14,25 +14,39 @@ function showBar(studio) {
     toggle.setAttribute('aria-expanded', !hidden);
 }
 
-// Shows the pages of one section, or of none
-function unfold(shown) {
-    for (const section of $('tabs').querySelectorAll('section')) {
-        section.classList.toggle('open', section === shown);
-        section.querySelector('.section-name').setAttribute('aria-expanded', section === shown);
-    }
+const sections = () => [...$('tabs').querySelectorAll('section')];
+
+// Shows the pages of the sections the user has left open; each one folds on its own
+function unfold(studio) {
+    const open = studio.values.sectionsOpen;
+    sections().forEach((section, index) => {
+        section.classList.toggle('open', open.includes(index));
+        section.querySelector('.section-name').setAttribute('aria-expanded', open.includes(index));
+    });
 }
 
-// The bar of sections: a name unfolds the pages to choose from, the page stays as it is
+// A section stays open or shut as it was left; only the one of the page now shown opens by itself
+function setOpen(studio, section, on) {
+    const index = sections().indexOf(section);
+    const open = studio.values.sectionsOpen.filter((i) => i !== index);
+    if (on) open.push(index);
+    studio.values.sectionsOpen = open;
+    unfold(studio);
+}
+
+// The bar of sections: a name opens or shuts its pages, the others and the page stay as they are
 export function mountSections(studio) {
     showBar(studio);
+    unfold(studio);
     $('barToggle').addEventListener('click', () => {
         studio.values.barHidden = !studio.values.barHidden;
         studio.settings.store();
         showBar(studio);
     });
-    for (const section of $('tabs').querySelectorAll('section')) {
+    for (const section of sections()) {
         section.querySelector('.section-name').addEventListener('click', () => {
-            unfold(section.classList.contains('open') ? null : section);
+            setOpen(studio, section, !section.classList.contains('open'));
+            studio.settings.store();
         });
     }
     for (const button of $('tabs').querySelectorAll('[data-tab]')) {
@@ -43,8 +57,8 @@ export function mountSections(studio) {
 export function showTab(studio, id) {
     studio.values.tab = id;
     const holder = $('tabs').querySelector(`[data-tab="${id}"]`)?.closest('section');
-    for (const section of $('tabs').querySelectorAll('section')) section.classList.toggle('here', section === holder);
-    unfold(holder);
+    for (const section of sections()) section.classList.toggle('here', section === holder);
+    if (holder && !holder.classList.contains('open')) setOpen(studio, holder, true);
     studio.settings.store();
     const { current, pages } = studio;
     for (const page of pages) page.panel.hidden = page !== current;

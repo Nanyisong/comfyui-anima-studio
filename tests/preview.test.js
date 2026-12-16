@@ -3,7 +3,7 @@ import { beforeEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { previewOf } from '../web/comfy/api.js';
 import { EndlessLoop } from '../web/blocks/endless.js';
-import { cornerOf, LivePreview } from '../web/blocks/live-preview.js';
+import { cornerOf, hostOf, LivePreview } from '../web/blocks/live-preview.js';
 import { SettingsPage } from '../web/pages/settings.js';
 import { RunReports } from '../web/blocks/reports.js';
 import { Runs } from '../web/comfy/runs.js';
@@ -180,4 +180,18 @@ test('finds the corner of a picture that does not fill its room', () => {
     assert.deepEqual(corner(600, 800), { top: 0, right: 100 });
     assert.deepEqual(corner(300, 800), { top: 100, right: 0 });
     assert.deepEqual(cornerOf({ clientWidth: 300, clientHeight: 800, naturalWidth: 0, naturalHeight: 0 }), { top: 0, right: 0 });
+});
+
+test('lays the preview over the work area of the tab its run was sent from', () => {
+    const of = (tab, from, result = false, spots = true) => hostOf({ tab, from, result, spots });
+    assert.equal(of('canvas', 'canvas'), 'canvasBoard');
+    assert.equal(of('inpaint', 'inpaint'), 'paintStage');
+    assert.equal(of('detail', 'detail'), 'spotsView');
+    // The result or a detailer without places shows it where the result is
+    assert.equal(of('inpaint', 'inpaint', true), null);
+    assert.equal(of('detail', 'detail', false, false), null);
+    // Another run does not cover what is being worked on
+    assert.equal(of('inpaint', 'generate'), null);
+    assert.equal(of('canvas', 'generate'), null);
+    assert.equal(of('generate', 'generate'), null);
 });
