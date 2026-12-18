@@ -10,16 +10,18 @@ from server import PromptServer
 
 from ..loralib.catalog import Refused
 from . import catalog, fetch
+from .enhancers import enhancer_folders
 from .taggers import tagger_folders
 
 ROOT = "/anima-studio/components"
+# Kinds of folders that ComfyUI knows nothing of
+OWN = {"taggers": tagger_folders, "prompt_enhancers": enhancer_folders}
 routes = PromptServer.instance.routes
 
 
 def listing(folder):
-    # The taggers are folders that ComfyUI knows nothing of
-    if folder == "taggers":
-        return list(tagger_folders())
+    if folder in OWN:
+        return list(OWN[folder]())
     try:
         return folder_paths.get_filename_list(folder)
     except KeyError:
@@ -27,8 +29,8 @@ def listing(folder):
 
 
 def folders(folder):
-    if folder == "taggers":
-        return [str(Path(folder_paths.models_dir) / "taggers")]
+    if folder in OWN:
+        return [str(Path(folder_paths.models_dir) / folder)]
     try:
         return folder_paths.get_folder_paths(folder)
     except KeyError:

@@ -17,7 +17,7 @@ const NODES = {
     AnimaLLLiteApply_sdscripts: { lllite_name: ['anima-lllite-any-test-like-v2.safetensors', 'anima-lllite-inpainting-v2.safetensors'] },
     AnimaStudioTagger: { model: ['wd-eva02-large-tagger-v3'] },
     VAELoader: { vae_name: ['qwen_image_vae.safetensors', 'other_vae.safetensors'] },
-    CLIPLoader: { clip_name: ['qwen_3_06b_base.safetensors', 'qwen3vl_4b_fp8_scaled.safetensors'] },
+    CLIPLoader: { clip_name: ['qwen_3_06b_base.safetensors', 'qwen3vl_4b_fp8_scaled.safetensors', 'gemma4_e4b_it_fp8_scaled.safetensors'] },
     TextGenerate: { sampling_mode: ['on', 'off'] },
     AnimaStudioDetail: { sampler_name: ['euler'], regions: [''] },
     AnimaStudioRegions: { text_8: [''], close_contact: [false] },

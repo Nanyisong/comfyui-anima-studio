@@ -1,4 +1,5 @@
 import { MAX_BLOCKS } from '../data/layout.js';
+import { enhancerServer } from './enhancer.js';
 
 // What this ComfyUI can do: the models and nodes it has. A missing one is an empty
 // list or name, and the page that needs it says so.
@@ -36,10 +37,16 @@ export async function discover(api) {
 
     const vaeFiles = await offered('VAELoader', 'vae_name');
     const [tagger = ''] = await offered('AnimaStudioTagger', 'model');
+    // The route is there after a restart, with or without a model
+    const enhancers = await enhancerServer.list().catch(() => null);
     const encoders = await offered('CLIPLoader', 'clip_name');
     // The smaller one first: it fits beside the other models
     const describer = await has('TextGenerate', 'sampling_mode')
         ? encoders.find((name) => /qwen3vl_4b/i.test(name)) ?? encoders.find((name) => /qwen3\.5/i.test(name)) ?? ''
+        : '';
+
+    const gemma = await has('TextGenerate', 'sampling_mode')
+        ? encoders.find((name) => /gemma4_e4b/i.test(name)) ?? ''
         : '';
 
     const hasStudioNode = await has('AnimaStudioDetail', 'sampler_name');
@@ -74,6 +81,9 @@ export async function discover(api) {
         hasRedrawOptions: await has('AnimaStudioDetail', 'exact_size'),
         tagger,
         describer,
+        gemma,
+        enhancer: enhancers?.models?.[0] ?? '',
+        hasEnhancer: Boolean(enhancers?.models),
         hasStudioNode,
         hasLllite: await has('AnimaLLLiteApply_sdscripts', 'lllite_name'),
         finder,

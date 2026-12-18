@@ -381,6 +381,8 @@ export class GeneratePage extends Page {
             // Pictures made before these blocks have no setting for them
             // ...and older ones with ControlNet gave the model the picture as it was
             regionsOn: false, regionsPrefix: '', controlOn: false, refOn: false, autoDetail: false, autoUpscale: false, controlPrepare: 'none',
+            // The prompt of a picture is kept as it was drawn: adding to it again would change it
+            enhanceAuto: false,
             controlCut: 0, controlBlur: 0,
             controlDepthSize: 1008, controlDepthNorm: 'min_max',
             // A reference of a picture made before there was a choice was of the adapter
@@ -395,6 +397,7 @@ export class GeneratePage extends Page {
     problem() {
         const { values } = this;
         return (values.autoDetail && !detailTargets(values) && t('gen.autoDetailEmpty'))
+            || (values.enhanceAuto && !this.studio.page('enhance').ready && t('enhance.unavailable'))
             || (values.regionsOn && this.layout.missing && t('regions.missing'))
             || (values.regionsOn && !cleanBlocks(values.regions).some((block) => block.text.trim()) && t('gen.regionsEmpty'))
             || (values.controlOn && !values.controlImage && t('gen.controlNoImage'))
@@ -405,7 +408,7 @@ export class GeneratePage extends Page {
     }
 
     // The pipeline and snapshot of one generation, null if the control image could not be
-    // made. `variant` is the cell of a grid this run fills
+    // made or the prompt not enhanced. `variant` is the cell of a grid this run fills
     async generation(seed, variant) {
         const { studio, values } = this;
         let controlFile;
@@ -421,6 +424,16 @@ export class GeneratePage extends Page {
             ? expandSettings(values, studio.lists, seed, undefined, { at: studio.orderAt() })
             : studio.fill(seed, this.#orderedFields());
         if (!variant) this.showOrder();
+        // The prompt as written is kept with the picture as its template
+        if (values.enhanceAuto) {
+            studio.status(t('enhance.writing'));
+            try {
+                filled.prompt = await studio.page('enhance').enlargedPrompt(filled.prompt, seed);
+            } catch (error) {
+                studio.status(t('common.error', { message: error.message }));
+                return null;
+            }
+        }
         const used = studio.runValues(filled, { seed, ...variant?.patch, controlFile });
         return {
             pipeline: new GenerationPipeline(generationParams(used)),

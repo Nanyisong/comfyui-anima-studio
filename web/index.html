@@ -29,6 +29,7 @@
             <button type="button" class="section-name" data-i18n="nav.prompting"></button>
             <div>
                 <button type="button" data-tab="caption" data-i18n="nav.caption"></button>
+                <button type="button" data-tab="enhance" data-i18n="nav.enhance"></button>
                 <button type="button" data-tab="file" data-i18n="nav.file"></button>
                 <button type="button" data-tab="lists" data-i18n="nav.lists"></button>
                 <button type="button" data-tab="characters" data-i18n="nav.characters"></button>
@@ -71,6 +72,7 @@
             <button type="button" id="presetCancel" data-i18n-title="common.cancel">✕</button>
         </div>
         <label><span data-i18n="gen.prompt"></span><textarea name="prompt" rows="7"></textarea></label>
+        <label class="check" id="enhanceAutoField" data-i18n-title="gen.enhanceHint"><input type="checkbox" name="enhanceAuto"> <span data-i18n="gen.enhanceAuto"></span></label>
         <div id="orderedLists"></div>
         <label><span data-i18n="gen.negative"></span><textarea name="negative" rows="3"></textarea></label>
         <div class="row">
@@ -456,6 +458,64 @@
             </div>
             <details class="help"><summary data-i18n="common.how"></summary>
                 <p class="hint" data-i18n="caption.hint"></p>
+            </details>
+        </div>
+        <div class="tab" id="tabEnhance" hidden>
+            <label><span data-i18n="enhance.prompt"></span><textarea name="enhancePrompt" rows="5" data-i18n-placeholder="rework.promptHint"></textarea></label>
+            <button type="button" id="enhanceTake" data-i18n="enhance.take"></button>
+            <div class="row">
+                <label><span data-i18n="enhance.engine"></span><select name="enhanceEngine">
+                    <option value="tipo">TIPO</option>
+                    <option value="qwen">Qwen</option>
+                    <option value="gemma">Gemma</option>
+                </select></label>
+                <label><span data-i18n="enhance.length"></span><select name="enhanceLength">
+                    <option value="short" data-i18n="enhance.short"></option>
+                    <option value="long" data-i18n="enhance.long"></option>
+                </select></label>
+            </div>
+            <label id="enhanceWhatField"><span data-i18n="enhance.what"></span><select name="enhanceWhat">
+                <option value="both" data-i18n="enhance.both"></option>
+                <option value="tags" data-i18n="enhance.tags"></option>
+                <option value="sentences" data-i18n="enhance.sentences"></option>
+            </select></label>
+            <label><span data-i18n="enhance.count"></span><input type="number" name="enhanceCount" min="1" max="10"></label>
+            <p class="hint" id="enhanceSlow" hidden></p>
+            <details id="enhanceAskBlock"><summary data-i18n="enhance.ask"></summary>
+                <div id="enhanceTipoAsk">
+                    <label><span data-i18n="enhance.rating"></span><select name="enhanceRating">
+                        <option value="" data-i18n="enhance.asPrompt"></option>
+                        <option value="safe">safe</option>
+                        <option value="sensitive">sensitive</option>
+                        <option value="nsfw">nsfw</option>
+                        <option value="explicit">explicit</option>
+                    </select></label>
+                    <label><span data-i18n="enhance.quality"></span><input type="text" name="enhanceQuality" autocomplete="off" placeholder="masterpiece, best quality"></label>
+                    <label><span data-i18n="enhance.artist"></span><input type="text" name="enhanceArtist" autocomplete="off"></label>
+                    <label><span data-i18n="enhance.character"></span><input type="text" name="enhanceCharacter" autocomplete="off"></label>
+                    <label><span data-i18n="enhance.series"></span><input type="text" name="enhanceSeries" autocomplete="off"></label>
+                    <p class="hint" data-i18n="enhance.tipoHint"></p>
+                </div>
+                <div id="enhanceGemmaAsk">
+                    <label><span data-i18n="enhance.instruction"></span><textarea name="enhanceAskGemma" rows="8" data-i18n-placeholder="enhance.standard"></textarea></label>
+                    <button type="button" id="enhanceAskGemmaDefault" data-i18n="enhance.askDefault"></button>
+                    <p class="hint" data-i18n="enhance.qwenHint"></p>
+                </div>
+                <div id="enhanceQwenAsk">
+                    <label><span data-i18n="enhance.instruction"></span><textarea name="enhanceAsk" rows="6" data-i18n-placeholder="enhance.standard"></textarea></label>
+                    <button type="button" id="enhanceAskDefault" data-i18n="enhance.askDefault"></button>
+                    <p class="hint" data-i18n="enhance.qwenHint"></p>
+                </div>
+            </details>
+            <div id="enhanceMissing" class="notice" hidden>
+                <p id="enhanceMissingText"></p>
+                <button type="button" id="enhanceGet" data-i18n="components.get"></button>
+            </div>
+            <div id="enhanceVariants" hidden></div>
+            <label><span data-i18n="enhance.result"></span><textarea name="enhanceResult" rows="10"></textarea></label>
+            <button type="button" id="enhanceUse" data-i18n="enhance.use"></button>
+            <details class="help"><summary data-i18n="common.how"></summary>
+                <p class="hint" data-i18n="enhance.help"></p>
             </details>
         </div>
         <div class="tab" id="tabFile" hidden>

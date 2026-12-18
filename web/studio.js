@@ -28,6 +28,7 @@ import { cleanOff, pageIfOff, silence } from './data/features.js';
 import { CanvasPage } from './pages/canvas.js';
 import { CharacterCards } from './blocks/character-cards.js';
 import { CaptionPage } from './pages/caption.js';
+import { EnhancePage } from './pages/enhance.js';
 import { CharactersPage } from './pages/characters.js';
 import { DetailPage } from './pages/detail.js';
 import { FilePage } from './pages/file.js';
@@ -79,7 +80,7 @@ export class Studio {
         this.characterCards = new CharacterCards(this);
         this.pages = [
             new GeneratePage(this), new CanvasPage(this), new I2iPage(this), new UpscalePage(this), new DetailPage(this), new InpaintPage(this),
-            new CaptionPage(this), new FilePage(this), new ListsPage(this), new CharactersPage(this), new LibraryPage(this),
+            new CaptionPage(this), new EnhancePage(this), new FilePage(this), new ListsPage(this), new CharactersPage(this), new LibraryPage(this),
             new LoraPage(this),
         ];
     }

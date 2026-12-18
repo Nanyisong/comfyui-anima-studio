@@ -9,6 +9,7 @@ from dataclasses import asdict, dataclass
 HUB = "https://huggingface.co/circlestone-labs/Anima/resolve/main/split_files"
 LLLITE = "https://huggingface.co/kohya-ss/Anima-LLLite/resolve/main"
 TAGGER = "https://huggingface.co/SmilingWolf/wd-eva02-large-tagger-v3/resolve/main"
+TIPO = "https://huggingface.co/KBlueLeaf/TIPO-200M-ft2/resolve/main"
 
 
 @dataclass(frozen=True)
@@ -59,6 +60,22 @@ CATALOG = (
               licence="Apache-2.0",
               parts=(("selected_tags.csv", f"{TAGGER}/selected_tags.csv", 308468),
                      ("model.onnx", f"{TAGGER}/model.onnx", 1260435999))),
+    # The three that can enlarge a prompt; the second also describes pictures
+    Component("tipo", "prompt_enhancers", "TIPO-200M-ft2", "", 810756769, False, "tipo", like=".",
+              licence="Kohaku License 1.0",
+              parts=(("added_tokens.json", f"{TIPO}/added_tokens.json", 372),
+                     ("config.json", f"{TIPO}/config.json", 741),
+                     ("generation_config.json", f"{TIPO}/generation_config.json", 154),
+                     ("special_tokens_map.json", f"{TIPO}/special_tokens_map.json", 892),
+                     ("tokenizer_config.json", f"{TIPO}/tokenizer_config.json", 3719),
+                     ("tokenizer.model", f"{TIPO}/tokenizer.model", 499723),
+                     ("model.safetensors", f"{TIPO}/model.safetensors", 810251168))),
+    Component("describer", "text_encoders", "qwen3vl_4b_fp8_scaled.safetensors",
+              "https://huggingface.co/Comfy-Org/Qwen3-VL/resolve/main/text_encoders/qwen3vl_4b_fp8_scaled.safetensors",
+              5242467968, False, "describer", like=r"qwen3vl_4b|qwen3\.5", licence="Apache-2.0"),
+    Component("gemma", "text_encoders", "gemma4_e4b_it_fp8_scaled.safetensors",
+              "https://huggingface.co/Comfy-Org/gemma-4/resolve/main/text_encoders/gemma4_e4b_it_fp8_scaled.safetensors",
+              9057782194, False, "gemma", like=r"gemma4_e4b", licence="Apache-2.0"),
     # The weights of the character references; the nodes of each are installed by hand
     Component("refAdapter", "loras", "anima_ref_adapter_v2_r64.safetensors",
               "https://huggingface.co/ElectronGirl/anima-ref-adapter/resolve/main/anima_ref_adapter_v2_r64.safetensors",

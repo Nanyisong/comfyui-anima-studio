@@ -82,6 +82,11 @@ export class RunReports {
         // A run that describes a picture brings a text instead of pictures
         const text = outputs.caption?.text?.[0];
         if (text !== undefined) this.studio.page('caption').result(text);
+        // One node for each variant: enhanced, enhanced2 and so on
+        const enhanced = Object.keys(outputs).filter((node) => /^enhanced\d*$/.test(node))
+            .sort((a, b) => a.localeCompare(b, 'en', { numeric: true }))
+            .flatMap((node) => outputs[node].text?.slice(0, 1) ?? []);
+        if (enhanced.length) this.studio.page('enhance').result(enhanced, snapshot.enhance);
         if (snapshot.lab) this.studio.page('lora').result(snapshot.lab, history);
         else if (snapshot.check) this.studio.page('lists').result(snapshot.check, history);
         else this.#picture(snapshot, history, id);

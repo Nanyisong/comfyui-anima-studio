@@ -195,6 +195,23 @@ export const DEFAULTS = {
     captionThreshold: 0.35,
     captionResult: '',
 
+    // Enlarging a prompt
+    enhancePrompt: '',
+    enhanceEngine: 'tipo',
+    enhanceWhat: 'both',
+    enhanceLength: 'short',
+    enhanceResult: '',
+    enhanceCount: 1,
+    enhanceAuto: false,
+    // What the models are told; empty is the standard
+    enhanceAsk: '',
+    enhanceAskGemma: '',
+    enhanceRating: '',
+    enhanceQuality: '',
+    enhanceArtist: '',
+    enhanceCharacter: '',
+    enhanceSeries: '',
+
     // Checking a list
     checkPrompt: CHECK_PROMPT,
     checkPrompts: {},

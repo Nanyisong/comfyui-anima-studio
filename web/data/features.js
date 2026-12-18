@@ -2,7 +2,7 @@
 // What is off is kept as a list of ids in the setting `off`.
 
 // The pages that can go; the generation page is what the studio is for
-export const PAGES = ['canvas', 'i2i', 'upscale', 'detail', 'inpaint', 'caption', 'file', 'lists', 'characters', 'library', 'lora'];
+export const PAGES = ['canvas', 'i2i', 'upscale', 'detail', 'inpaint', 'caption', 'enhance', 'file', 'lists', 'characters', 'library', 'lora'];
 
 // A block of the generation page and the switch that makes it work: off, it does not work
 export const BLOCKS = {
@@ -29,4 +29,5 @@ export const pageIfOff = (values, id) => (PAGES.includes(id) && isOff(values, id
 // The settings with every switch of an off block turned off
 export function silence(values) {
     for (const [id, name] of Object.entries(BLOCKS)) if (isOff(values, id)) values[name] = false;
+    if (isOff(values, 'enhance')) values.enhanceAuto = false;
 }

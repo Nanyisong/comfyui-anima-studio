@@ -49,6 +49,11 @@ The bar on the left has sections; a name opens or shuts its pages, and several m
 - **Inpaint**: redraws what is painted over; a colour sketch can be painted and redrawn. The redraw size can
   be chosen, and the model can be shown the whole picture (on the canvas too).
 - **Upscale**: enlarges a picture and redraws its details in tiled VAE passes.
+- **Enhance prompt**: more of a prompt from a few tags, by TIPO (a few seconds, the image model stays
+  loaded) or by Qwen3-VL (better sentences; slow on 16 GB of RAM, it pushes the image model out), or by Gemma 4
+  (tags in the order of Anima and sentences; 9 GB, needs nearly all of a 12 GB card).
+  The prompt stays as written and the additions follow it. Several variants can be asked for at once,
+  and TIPO can add to the prompt before every generation.
 - **Describe**: a prompt from a picture: booru tags or sentences.
 - **From file**: reads the prompt and settings from a picture made by this page, ComfyUI,
   A1111/Forge, NovelAI, InvokeAI, SwarmUI or Fooocus.
@@ -85,6 +90,7 @@ The model files below, except the VACE weights and the describer, can be downloa
 | Detailer | `sam3.1_multiplex_fp16.safetensors` from `Comfy-Org/sam3.1` in `models/checkpoints` |
 | Guided inpaint | `anima-lllite-inpainting-v2.safetensors` from `kohya-ss/Anima-LLLite` and the LLLite nodes |
 | Upscale model (optional) | any model in `models/upscale_models` |
+| Prompt enhancer | TIPO ([KBlueLeaf/TIPO-200M-ft2](https://huggingface.co/KBlueLeaf/TIPO-200M-ft2), Kohaku License 1.0) in `models/prompt_enhancers`, or `qwen3vl_4b_fp8_scaled.safetensors` in `models/text_encoders`; both can be downloaded in Settings |
 | Booru tags and tag completion | `onnxruntime` and a WD tagger folder in `models/taggers` with `model.onnx` and `selected_tags.csv`, such as `SmilingWolf/wd-eva02-large-tagger-v3` |
 | Descriptions in sentences | a Qwen3-VL text encoder |
 

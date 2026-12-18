@@ -2842,3 +2842,13 @@ body[data-tab="canvas"]:has(#compare:not([hidden])) #canvasView {
     overflow-wrap: anywhere;
     margin-bottom: 8px;
 }
+
+/* What the models of the enhancer are told: fields one under another, spaced as in the panel */
+#enhanceTipoAsk, #enhanceQwenAsk, #enhanceGemmaAsk { display: flex; flex-direction: column; gap: 10px; padding-top: 4px; }
+#enhanceTipoAsk[hidden], #enhanceQwenAsk[hidden], #enhanceGemmaAsk[hidden] { display: none; }
+body[data-off~="enhance"] #enhanceAutoField { display: none; }
+/* The variants of the enhancer: what each would add, the chosen one outlined */
+#enhanceVariants { display: flex; flex-direction: column; gap: 6px; }
+#enhanceVariants[hidden] { display: none; }
+#enhanceVariants button { text-align: left; font-weight: normal; max-height: 6.5em; overflow: auto; }
+#enhanceVariants button[aria-pressed="true"] { outline: 2px solid #6ea8fe; outline-offset: -2px; }
